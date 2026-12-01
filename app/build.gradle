@@ -8,7 +8,7 @@ android {
     compileSdk 34
 
     defaultConfig {
-        applicationId "com.scell.moonlight"
+        applicationId "com.scell.moonlightcompose"
         minSdk 24
         targetSdk 34
         // Every GitHub Actions run has a higher number than the last, so each
@@ -25,20 +25,9 @@ android {
             abiFilters 'arm64-v8a', 'armeabi-v7a'
         }
 
-        // Testing builds (.github/workflows/build-testing-apk.yml) set APP_ID_SUFFIX=.testing and
-        // APP_LABEL="Moonlight Testing". That gives them their own package name
-        // (com.scell.moonlight.testing), so they install NEXT TO the live app instead of
-        // replacing it. Live builds leave both unset and are unchanged.
-        def idSuffix = System.getenv("APP_ID_SUFFIX") ?: ""
-        if (idSuffix) {
-            applicationIdSuffix idSuffix
-        }
-        manifestPlaceholders = [appLabel: System.getenv("APP_LABEL") ?: "@string/app_name"]
-
-        // Bake in which update channel this APK belongs to.
-        // The testing workflow sets APP_ID_SUFFIX=.testing; live builds leave it unset.
-        def isTesting = idSuffix.contains("testing")
-        buildConfigField "String", "BUILD_VARIANT", isTesting ? '"testing"' : '"release"'
+        // Own package name, so this installs next to the live "Moonlight" app instead of replacing it.
+        manifestPlaceholders = [appLabel: "Moonlight Compose"]
+        buildConfigField "String", "BUILD_VARIANT", '"compose"'
     }
 
     // youtubedl-android starts Python and ffmpeg as programs out of the app's native-library folder,
@@ -49,45 +38,26 @@ android {
         }
     }
 
-    // The signing key is NOT stored in the repo. Android only lets a new APK
-    // update an installed app when both are signed with the SAME key, so CI
-    // supplies it through four environment variables (filled from the GitHub
-    // secrets by .github/workflows/build-apk.yml):
-    //   ANDROID_KEYSTORE_PATH      path of the decoded keystore file
-    //   ANDROID_KEYSTORE_PASSWORD  keystore password
-    //   ANDROID_KEY_ALIAS          key alias
-    //   ANDROID_KEY_PASSWORD       key password
-    // If any of them is missing (e.g. a build from Android Studio), the build
-    // falls back to Android's default debug key: that APK installs, but it
-    // cannot update an app that was installed from a build signed with the
-    // real key (see "Signing and updates" in README.md).
-    def signingPath = System.getenv("ANDROID_KEYSTORE_PATH")
-    def signingStorePassword = System.getenv("ANDROID_KEYSTORE_PASSWORD")
-    def signingAlias = System.getenv("ANDROID_KEY_ALIAS")
-    def signingKeyPassword = System.getenv("ANDROID_KEY_PASSWORD")
-    def hasSharedKey = signingPath && signingStorePassword && signingAlias && signingKeyPassword &&
-            file(signingPath).isFile()
-
+    // One fixed key kept in the repo (moonlight-compose.keystore, password "android"). Every CI run signs
+    // with the same key, so each new APK installs as an update over the previous one. This is a test app:
+    // do not reuse this key for anything you publish.
     signingConfigs {
-        if (hasSharedKey) {
-            shared {
-                storeFile file(signingPath)
-                storePassword signingStorePassword
-                keyAlias signingAlias
-                keyPassword signingKeyPassword
-            }
+        fixed {
+            storeFile file('moonlight-compose.keystore')
+            storePassword 'android'
+            keyAlias 'moonlight'
+            keyPassword 'android'
         }
     }
 
     buildTypes {
         debug {
-            signingConfig hasSharedKey ? signingConfigs.shared : signingConfigs.debug
+            signingConfig signingConfigs.fixed
         }
         release {
-            signingConfig hasSharedKey ? signingConfigs.shared : signingConfigs.debug
+            signingConfig signingConfigs.fixed
             // R8 removes unused code and optimises the rest. It does NOT rename
-            // anything (-dontobfuscate in proguard-rules.pro), so stack traces in
-            // crash_log.txt stay readable. Resource shrinking is not enabled.
+            // anything (-dontobfuscate in proguard-rules.pro), so stack traces stay readable.
             minifyEnabled true
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
         }
