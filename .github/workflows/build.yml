@@ -36,6 +36,10 @@ jobs:
 
       - run: chmod +x gradlew
 
+      # The signing key is kept as text (base64) so it survives patches and .gitignore rules for *.keystore.
+      - name: Restore signing key
+        run: base64 -d app/moonlight-compose.keystore.b64 > app/moonlight-compose.keystore
+
       - name: Build release APK
         run: ./gradlew assembleRelease --stacktrace
 
