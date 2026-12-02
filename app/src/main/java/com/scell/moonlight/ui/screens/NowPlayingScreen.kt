@@ -184,13 +184,23 @@ private fun CoverPager(modifier: Modifier = Modifier) {
     val pager = rememberPagerState(initialPage = index.coerceAtLeast(0)) { ids.size.coerceAtLeast(1) }
 
     // The queue moved on its own (song ended, Next, notification button): bring the pager along.
+    // This is a jump, not an animation, and the settle listener below ignores it: animating across hundreds of
+    // pages (shuffle reorders the whole queue) made every page passed on the way count as a song the user chose.
+    var programmatic by remember { mutableStateOf(false) }
     LaunchedEffect(index, ids.size) {
-        if (index >= 0 && index < ids.size && pager.currentPage != index) pager.animateScrollToPage(index)
+        if (index >= 0 && index < ids.size && pager.currentPage != index) {
+            programmatic = true
+            try {
+                if (kotlin.math.abs(pager.currentPage - index) == 1) pager.animateScrollToPage(index) else pager.scrollToPage(index)
+            } finally {
+                programmatic = false
+            }
+        }
     }
     // The finger moved the pager: play the song it settled on.
     LaunchedEffect(pager) {
         snapshotFlow { pager.settledPage }.distinctUntilChanged().collect { page ->
-            if (state.queueIds.isNotEmpty() && page != state.queueIndex) PlayerController.playIndex(page)
+            if (!programmatic && state.queueIds.isNotEmpty() && page != state.queueIndex) PlayerController.playIndex(page)
         }
     }
 

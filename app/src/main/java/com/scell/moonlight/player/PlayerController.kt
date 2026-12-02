@@ -37,6 +37,8 @@ object PlayerController {
     private var tracksById: Map<String, Track> = emptyMap()
     private var tracksByUri: Map<String, Track> = emptyMap()
     private var loadToken = 0
+    private var lastShuffleStart = 0L
+    private var lastToggleShuffle = 0L
 
     // ---- connection -------------------------------------------------------------------------------
 
@@ -98,6 +100,9 @@ object PlayerController {
 
     /** The shuffle button on a song list: a fresh shuffle of [ids] that does not open with the song just played. */
     fun startShuffle(ids: List<String>) {
+        val now = android.os.SystemClock.uptimeMillis()
+        if (now - lastShuffleStart < 600) return        // a double tap must not restart the shuffle twice
+        lastShuffleStart = now
         val first = queue.startNewShuffle(ids, state.currentTrack?.id) ?: return
         publishQueue()
         load(first)
@@ -142,6 +147,9 @@ object PlayerController {
     }
 
     fun toggleShuffle() {
+        val now = android.os.SystemClock.uptimeMillis()
+        if (now - lastToggleShuffle < 250) return
+        lastToggleShuffle = now
         queue.setShuffle(!queue.shuffle, state.currentTrack?.id)
         publishQueue()
     }
