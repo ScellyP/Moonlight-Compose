@@ -3,8 +3,7 @@ package com.scell.moonlight.ui.navigation
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -66,8 +65,8 @@ fun BottomChrome(navController: NavHostController, modifier: Modifier = Modifier
         Column(Modifier.fillMaxWidth().background(tint.bg.copy(alpha = 0.94f)).navigationBarsPadding()) {
             AnimatedVisibility(
                 visible = state.currentTrack != null && current != Routes.NowPlaying.route,
-                enter = slideInVertically { it / 2 } + fadeIn(),
-                exit = slideOutVertically { it / 2 } + fadeOut(),
+                enter = fadeIn(tween(100)),
+                exit = fadeOut(tween(100)),
             ) {
                 MiniPlayer(state = state, onOpen = { navController.navigateToTab(Routes.NowPlaying) })
             }

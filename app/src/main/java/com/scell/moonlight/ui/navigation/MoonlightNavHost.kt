@@ -3,7 +3,7 @@ package com.scell.moonlight.ui.navigation
 import android.content.Context
 import android.content.Intent
 import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
+import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.material3.Button
 import androidx.compose.material3.Text
@@ -28,9 +28,9 @@ fun MoonlightNavHost(navController: NavHostController, modifier: Modifier = Modi
         startDestination = Routes.Home.route,
         modifier = modifier,
         enterTransition = { fadeIn(tween(FADE_MS)) },
-        exitTransition = { fadeOut(tween(FADE_MS)) },
+        exitTransition = { ExitTransition.None },
         popEnterTransition = { fadeIn(tween(FADE_MS)) },
-        popExitTransition = { fadeOut(tween(FADE_MS)) },
+        popExitTransition = { ExitTransition.None },
     ) {
         composable(Routes.Home.route) {
             val context = LocalContext.current
