@@ -34,7 +34,7 @@ import com.scell.moonlight.ui.navigation.LocalBottomChromeHeight
 import com.scell.moonlight.ui.navigation.Routes
 import com.scell.moonlight.ui.navigation.navigateToTab
 import com.scell.moonlight.ui.navigation.MoonlightNavHost
-import com.scell.moonlight.ui.theme.AppBackground
+import com.scell.moonlight.ui.theme.rememberTint
 import com.scell.moonlight.ui.theme.MoonlightTheme
 
 /**
@@ -72,7 +72,8 @@ class ComposeActivity : ComponentActivity() {
         if (android.os.Build.VERSION.SDK_INT >= 29) window.isNavigationBarContrastEnforced = false
 
         setContent {
-            MoonlightTheme {
+            val tint = rememberTint(PlayerController.state.currentTrack?.id)
+            MoonlightTheme(tint) {
                 val navController = rememberNavController()
                 val density = LocalDensity.current
                 var chromeHeight by remember { mutableStateOf(0.dp) }
@@ -97,10 +98,10 @@ class ComposeActivity : ComponentActivity() {
                 }
 
                 CompositionLocalProvider(LocalBottomChromeHeight provides chromeHeight) {
-                    Scaffold(containerColor = AppBackground) { _ ->
+                    Scaffold(containerColor = tint.bg) { _ ->
                         // The bottom bar floats over the content, so content ignores Scaffold padding and
                         // lists use LocalBottomChromeHeight as their bottom padding.
-                        Box(Modifier.fillMaxSize().background(AppBackground)) {
+                        Box(Modifier.fillMaxSize().background(tint.bg)) {
                             MoonlightNavHost(navController)
                             BottomChrome(
                                 navController,

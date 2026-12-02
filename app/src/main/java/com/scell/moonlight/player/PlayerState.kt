@@ -19,5 +19,7 @@ class PlayerState {
     var repeat by mutableStateOf(Repeat.OFF)
     var queueIndex by mutableIntStateOf(-1)
     var queueSize by mutableIntStateOf(0)
+    /** The play order, as song ids. Replaced (never edited) on every change. */
+    var queueIds by mutableStateOf<List<String>>(emptyList())
     var connected by mutableStateOf(false)
 }

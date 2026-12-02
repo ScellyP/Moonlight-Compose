@@ -65,4 +65,50 @@ object MoonIcons {
             "M14.5 5h2a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1h-2a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1Z",
         )
     }
+
+    val ChevDown: ImageVector by lazy { build("chev_down", false, "m6 9 6 6 6-6") }
+
+    val Shuffle: ImageVector by lazy {
+        build(
+            "shuffle", false,
+            "M3 7h3c1.2 0 2.3.6 3 1.6l6 6.8c.7 1 1.8 1.6 3 1.6h2.5",
+            "M3 17h3c1.2 0 2.3-.6 3-1.6l1-1.1",
+            "M14 9.7l1-1.1c.7-1 1.8-1.6 3-1.6h2.5",
+            "M17.5 4.5L20.5 7l-3 2.5",
+            "M17.5 19.5L20.5 17l-3-2.5",
+        )
+    }
+
+    val Repeat: ImageVector by lazy {
+        build(
+            "repeat", false,
+            "M4.5 11V9.5A2.5 2.5 0 0 1 7 7h11.5", "m16 4.5 2.5 2.5-2.5 2.5",
+            "M19.5 13v1.5A2.5 2.5 0 0 1 17 17H5.5", "m8 19.5-2.5-2.5L8 14.5",
+        )
+    }
+
+    val RepeatOne: ImageVector by lazy {
+        build(
+            "repeat_one", false,
+            "M4.5 11V9.5A2.5 2.5 0 0 1 7 7h11.5", "m16 4.5 2.5 2.5-2.5 2.5",
+            "M19.5 13v1.5A2.5 2.5 0 0 1 17 17H5.5", "m8 19.5-2.5-2.5L8 14.5",
+            "M11.2 10.6 12.6 10v5",
+        )
+    }
+
+    val PrevSolid: ImageVector by lazy {
+        build(
+            "prev_solid", true,
+            "M6 5h.4a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1Z",
+            "M19.2 6v12a.6.6 0 0 1-.95.5L9.9 12.5a.6.6 0 0 1 0-1l8.35-6A.6.6 0 0 1 19.2 6Z",
+        )
+    }
+
+    val NextSolid: ImageVector by lazy {
+        build(
+            "next_solid", true,
+            "M17.6 5h.4a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1h-.4a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1Z",
+            "M4.8 6v12a.6.6 0 0 0 .95.5l8.35-6a.6.6 0 0 0 0-1l-8.35-6A.6.6 0 0 0 4.8 6Z",
+        )
+    }
 }

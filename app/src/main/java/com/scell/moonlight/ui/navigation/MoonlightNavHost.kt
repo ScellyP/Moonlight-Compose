@@ -14,6 +14,7 @@ import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import com.scell.moonlight.MainActivity
+import com.scell.moonlight.ui.screens.NowPlayingScreen
 import com.scell.moonlight.ui.screens.PlaceholderScreen
 import com.scell.moonlight.ui.screens.SongsScreen
 
@@ -39,7 +40,7 @@ fun MoonlightNavHost(navController: NavHostController, modifier: Modifier = Modi
         }
         composable(Routes.Songs.route) { SongsScreen() }
         composable(Routes.Search.route) { PlaceholderScreen("Search", "Native Search arrives in Stage 5") }
-        composable(Routes.NowPlaying.route) { PlaceholderScreen("Now playing", "Native player arrives in Stage 3") }
+        composable(Routes.NowPlaying.route) { NowPlayingScreen(onBack = { navController.navigateToTab(Routes.Songs) }) }
         composable(Routes.Download.route) { PlaceholderScreen("Download", "Native Download arrives in Stage 5") }
     }
 }

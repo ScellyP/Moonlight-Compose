@@ -121,6 +121,14 @@ object PlayerController {
         queue.previous()?.let { load(it) }
     }
 
+    /** The cover pager landed on position [index] of the play order. */
+    fun playIndex(index: Int) {
+        if (index == queue.index) return
+        queue.seekIndex(index)?.let { load(it) }
+    }
+
+    fun trackById(id: String): Track? = tracksById[id]
+
     fun seekTo(ms: Long) {
         controller?.seekTo(ms)
         state.positionMs = ms
@@ -186,6 +194,7 @@ object PlayerController {
         state.repeat = queue.repeat
         state.queueIndex = queue.index
         state.queueSize = queue.order.size
+        state.queueIds = queue.order
     }
 
     private fun onEnded() {

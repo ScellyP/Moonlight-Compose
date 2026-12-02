@@ -150,6 +150,12 @@ class PlayQueue(private val random: Random = Random()) {
         return current
     }
 
+    /** Makes the song at position [i] of the play order current (the cover pager uses this). */
+    fun seekIndex(i: Int): String? {
+        if (i in order.indices) index = i
+        return current
+    }
+
     /** "Add to Queue": [id] plays right after the current song. False when it is the current song. */
     fun addNext(id: String): Boolean {
         if (current == id) return false

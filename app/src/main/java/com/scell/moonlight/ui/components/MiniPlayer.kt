@@ -42,9 +42,7 @@ import com.scell.moonlight.player.ArtworkLoader
 import com.scell.moonlight.player.PlayerController
 import com.scell.moonlight.player.PlayerState
 import com.scell.moonlight.ui.icons.MoonIcons
-import com.scell.moonlight.ui.theme.AppBackground
-import com.scell.moonlight.ui.theme.MoonAccent
-import com.scell.moonlight.ui.theme.TextPrimary
+import com.scell.moonlight.ui.theme.LocalTint
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -57,7 +55,9 @@ import kotlinx.coroutines.withContext
 fun MiniPlayer(state: PlayerState, onOpen: () -> Unit, modifier: Modifier = Modifier) {
     val track = state.currentTrack ?: return
     val shape = RoundedCornerShape(8.dp)
-    val bg = remember { lerp(AppBackground, MoonAccent, 0.24f) }
+    val tint = LocalTint.current
+    val bg = lerp(tint.bg, tint.accent, 0.24f)
+    val textColor = tint.text
 
     Box(
         modifier = modifier
@@ -73,16 +73,16 @@ fun MiniPlayer(state: PlayerState, onOpen: () -> Unit, modifier: Modifier = Modi
             verticalAlignment = Alignment.CenterVertically,
             modifier = Modifier.padding(start = 8.dp, end = 6.dp),
         ) {
-            Cover(track.id)
+            Cover(track.id, textColor)
             Column(Modifier.weight(1f).padding(horizontal = 10.dp)) {
                 Text(
                     text = buildAnnotatedString {
                         withStyle(SpanStyle(fontWeight = FontWeight.Bold)) { append(track.title) }
                         if (track.artist.isNotEmpty()) {
-                            withStyle(SpanStyle(color = TextPrimary.copy(alpha = 0.7f))) { append(" • " + track.artist) }
+                            withStyle(SpanStyle(color = textColor.copy(alpha = 0.7f))) { append(" • " + track.artist) }
                         }
                     },
-                    color = TextPrimary,
+                    color = textColor,
                     fontSize = 13.sp,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -100,7 +100,7 @@ fun MiniPlayer(state: PlayerState, onOpen: () -> Unit, modifier: Modifier = Modi
                 Icon(
                     imageVector = if (state.isPlaying) MoonIcons.PauseSolid else MoonIcons.PlaySolid,
                     contentDescription = if (state.isPlaying) "Pause" else "Play",
-                    tint = TextPrimary,
+                    tint = textColor,
                     modifier = Modifier.size(26.dp),
                 )
             }
@@ -114,17 +114,17 @@ fun MiniPlayer(state: PlayerState, onOpen: () -> Unit, modifier: Modifier = Modi
                 .fillMaxWidth()
                 .height(2.dp)
                 .drawBehind {
-                    drawRect(TextPrimary.copy(alpha = 0.28f))
+                    drawRect(textColor.copy(alpha = 0.28f))
                     val duration = state.durationMs
                     val fraction = if (duration > 0) (state.positionMs.toFloat() / duration).coerceIn(0f, 1f) else 0f
-                    drawRect(TextPrimary, topLeft = Offset.Zero, size = Size(size.width * fraction, size.height))
+                    drawRect(textColor, topLeft = Offset.Zero, size = Size(size.width * fraction, size.height))
                 },
         )
     }
 }
 
 @Composable
-private fun Cover(trackId: String) {
+private fun Cover(trackId: String, textColor: Color) {
     val art by produceState<ImageBitmap?>(null, trackId) {
         value = withContext(Dispatchers.IO) {
             ArtworkLoader.load(trackId)?.let { BitmapFactory.decodeByteArray(it, 0, it.size)?.asImageBitmap() }
@@ -132,13 +132,13 @@ private fun Cover(trackId: String) {
     }
     Box(
         contentAlignment = Alignment.Center,
-        modifier = Modifier.size(40.dp).clip(RoundedCornerShape(4.dp)).background(TextPrimary.copy(alpha = 0.15f)),
+        modifier = Modifier.size(40.dp).clip(RoundedCornerShape(4.dp)).background(textColor.copy(alpha = 0.15f)),
     ) {
         val bitmap = art
         if (bitmap != null) {
             Image(bitmap, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.size(40.dp))
         } else {
-            Icon(MoonIcons.MoonMusic, contentDescription = null, tint = TextPrimary, modifier = Modifier.size(20.dp))
+            Icon(MoonIcons.MoonMusic, contentDescription = null, tint = textColor, modifier = Modifier.size(20.dp))
         }
     }
 }

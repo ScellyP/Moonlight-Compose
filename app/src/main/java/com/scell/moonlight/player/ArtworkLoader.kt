@@ -9,7 +9,21 @@ import java.io.ByteArrayOutputStream
 object ArtworkLoader {
     private const val MAX_PX = 512
 
+    // The mini-player, the cover pager and the colour tint all want the same cover: read each file once.
+    private val cache = object : android.util.LruCache<String, ByteArray>(6 * 1024 * 1024) {
+        override fun sizeOf(key: String, value: ByteArray) = value.size
+    }
+    private val withoutArt = java.util.Collections.synchronizedSet(HashSet<String>())
+
     fun load(path: String): ByteArray? {
+        cache.get(path)?.let { return it }
+        if (path in withoutArt) return null
+        val bytes = read(path)
+        if (bytes != null) cache.put(path, bytes) else withoutArt.add(path)
+        return bytes
+    }
+
+    private fun read(path: String): ByteArray? {
         val r = MediaMetadataRetriever()
         return try {
             r.setDataSource(path)

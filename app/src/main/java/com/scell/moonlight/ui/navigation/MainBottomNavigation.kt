@@ -35,7 +35,7 @@ import androidx.navigation.NavHostController
 import androidx.navigation.compose.currentBackStackEntryAsState
 import com.scell.moonlight.player.PlayerController
 import com.scell.moonlight.ui.components.MiniPlayer
-import com.scell.moonlight.ui.theme.AppBackground
+import com.scell.moonlight.ui.theme.LocalTint
 
 fun NavHostController.navigateToTab(tab: Routes) {
     navigate(tab.route) {
@@ -54,15 +54,16 @@ fun BottomChrome(navController: NavHostController, modifier: Modifier = Modifier
     val backStack by navController.currentBackStackEntryAsState()
     val current = backStack?.destination?.route
     val state = PlayerController.state
+    val tint = LocalTint.current
 
     Column(modifier = modifier.fillMaxWidth()) {
         // A short fade so lists dim out gradually instead of being cut off by the bar.
         Box(
             Modifier.fillMaxWidth().height(16.dp)
-                .background(Brush.verticalGradient(listOf(Color.Transparent, AppBackground.copy(alpha = 0.94f))))
+                .background(Brush.verticalGradient(listOf(Color.Transparent, tint.bg.copy(alpha = 0.94f))))
         )
         // The bar itself is nearly solid, like the page's dock, so list text never shows through the labels.
-        Column(Modifier.fillMaxWidth().background(AppBackground.copy(alpha = 0.94f)).navigationBarsPadding()) {
+        Column(Modifier.fillMaxWidth().background(tint.bg.copy(alpha = 0.94f)).navigationBarsPadding()) {
             AnimatedVisibility(
                 visible = state.currentTrack != null && current != Routes.NowPlaying.route,
                 enter = slideInVertically { it / 2 } + fadeIn(),
@@ -86,7 +87,8 @@ fun BottomChrome(navController: NavHostController, modifier: Modifier = Modifier
 
 @Composable
 private fun RowScope.DockItem(tab: Routes, selected: Boolean, onClick: () -> Unit) {
-    val tint = if (selected) Color.White else Color.White.copy(alpha = 0.6f)
+    val base = LocalTint.current.text
+    val tint = if (selected) base else base.copy(alpha = 0.6f)
     Column(
         modifier = Modifier
             .weight(1f)
