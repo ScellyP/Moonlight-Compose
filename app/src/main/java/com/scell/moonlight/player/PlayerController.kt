@@ -96,6 +96,13 @@ object PlayerController {
         queue.current?.let { load(it) }
     }
 
+    /** The shuffle button on a song list: a fresh shuffle of [ids] that does not open with the song just played. */
+    fun startShuffle(ids: List<String>) {
+        val first = queue.startNewShuffle(ids, state.currentTrack?.id) ?: return
+        publishQueue()
+        load(first)
+    }
+
     fun togglePlay() {
         val c = controller ?: return
         if (c.isPlaying) {

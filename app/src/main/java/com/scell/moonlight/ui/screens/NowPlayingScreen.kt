@@ -1,6 +1,7 @@
 package com.scell.moonlight.ui.screens
 
 import android.graphics.BitmapFactory
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -173,6 +174,7 @@ fun NowPlayingScreen(onBack: () -> Unit) {
 }
 
 /** The cover. Swiping it left or right skips songs: the pager runs over the play order. */
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun CoverPager(modifier: Modifier = Modifier) {
     val state = PlayerController.state

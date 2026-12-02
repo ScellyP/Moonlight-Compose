@@ -38,7 +38,7 @@ fun MoonlightNavHost(navController: NavHostController, modifier: Modifier = Modi
                 Button(onClick = { openClassicUi(context) }) { Text("Open classic UI") }
             }
         }
-        composable(Routes.Songs.route) { SongsScreen() }
+        composable(Routes.Songs.route) { SongsScreen(onBack = { navController.navigateToTab(Routes.Home) }) }
         composable(Routes.Search.route) { PlaceholderScreen("Search", "Native Search arrives in Stage 5") }
         composable(Routes.NowPlaying.route) { NowPlayingScreen(onBack = { navController.navigateToTab(Routes.Songs) }) }
         composable(Routes.Download.route) { PlaceholderScreen("Download", "Native Download arrives in Stage 5") }

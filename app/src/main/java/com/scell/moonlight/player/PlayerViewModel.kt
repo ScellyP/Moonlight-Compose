@@ -5,7 +5,10 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -22,6 +25,19 @@ class PlayerViewModel(app: Application) : AndroidViewModel(app) {
 
     private val _tracks = MutableStateFlow<List<Track>>(emptyList())
     val tracks: StateFlow<List<Track>> = _tracks.asStateFlow()
+
+    /** The playlist the Songs tab shows; null is "All songs". */
+    private val _selectedList = MutableStateFlow<String?>(null)
+    val selectedList: StateFlow<String?> = _selectedList.asStateFlow()
+
+    /** The songs of the selected playlist, in library order. */
+    val visibleTracks: StateFlow<List<Track>> = combine(_tracks, _selectedList) { all, list ->
+        if (list == null) all else all.filter { list in it.playlists }
+    }.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+
+    fun selectList(name: String?) {
+        _selectedList.value = name
+    }
 
     private val _scanning = MutableStateFlow(false)
     val scanning: StateFlow<Boolean> = _scanning.asStateFlow()
@@ -47,5 +63,5 @@ class PlayerViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    fun play(track: Track) = PlayerController.play(_tracks.value.map { it.id }, track.id)
+    fun play(track: Track) = PlayerController.play(visibleTracks.value.map { it.id }, track.id)
 }

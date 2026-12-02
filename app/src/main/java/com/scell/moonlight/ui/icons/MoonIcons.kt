@@ -33,6 +33,20 @@ object MoonIcons {
         return b.build()
     }
 
+    private fun buildWide(name: String, width: Float, vararg paths: String): ImageVector {
+        val b = ImageVector.Builder(name, 24.dp, 24.dp, 24f, 24f)
+        for (p in paths) {
+            b.addPath(
+                pathData = addPathNodes(p),
+                stroke = SolidColor(Color.Black),
+                strokeLineWidth = width,
+                strokeLineCap = StrokeCap.Round,
+                strokeLineJoin = StrokeJoin.Round,
+            )
+        }
+        return b.build()
+    }
+
     val Home: ImageVector by lazy { build("home", false, "M4.5 11.2 12 4.5l7.5 6.7v8.3h-5v-5.3h-5v5.3h-5z") }
 
     /** The crescent the page uses for "Songs" and as the empty-cover placeholder. */
@@ -109,6 +123,25 @@ object MoonIcons {
             "next_solid", true,
             "M17.6 5h.4a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1h-.4a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1Z",
             "M4.8 6v12a.6.6 0 0 0 .95.5l8.35-6a.6.6 0 0 0 0-1l-8.35-6A.6.6 0 0 0 4.8 6Z",
+        )
+    }
+
+    val ChevLeft: ImageVector by lazy { build("chev_left", false, "m14.5 6-6 6 6 6") }
+
+    val Close: ImageVector by lazy { build("close", false, "m6.5 6.5 11 11M17.5 6.5l-11 11") }
+
+    /** The three dots of the "..." button (drawn as round-capped dots, hence the thick stroke). */
+    val More: ImageVector by lazy { buildWide("more", 3.2f, "M12 5.2h.01M12 12h.01M12 18.8h.01") }
+
+    val QueueAdd: ImageVector by lazy {
+        build("queue_add", false, "M2.6 4.2h5.2M5.2 1.6v5.2", "M11 5.2h6.6a2.8 2.8 0 0 1 0 5.6H4", "M4 15.4h16M4 20.2h16")
+    }
+
+    val Queue: ImageVector by lazy {
+        build(
+            "queue", false,
+            "M7 3.4h10a3.5 3.5 0 0 1 0 7H7a3.5 3.5 0 0 1 0-7Z",
+            "M3.4 15.4h17.2M3.4 20.2h17.2",
         )
     }
 }
