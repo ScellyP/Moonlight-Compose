@@ -34,6 +34,7 @@ import com.scell.moonlight.player.PlayerState
 import com.scell.moonlight.player.PlayerViewModel
 import com.scell.moonlight.player.Repeat
 import com.scell.moonlight.ui.activityViewModel
+import com.scell.moonlight.ui.navigation.LocalBottomChromeHeight
 
 /**
  * Stage 1 test screen: the library as a plain list plus a throw-away transport row, so the playback
@@ -73,7 +74,7 @@ fun SongsScreen(vm: PlayerViewModel = activityViewModel()) {
             if (!scanning && tracks.isEmpty()) Text("No songs found.", modifier = Modifier.padding(16.dp))
             LazyColumn(
                 modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(bottom = 120.dp),      // room for the floating bottom bar
+                contentPadding = PaddingValues(bottom = LocalBottomChromeHeight.current),   // clear of the floating bottom bar
             ) {
                 items(tracks, key = { it.id }) { track ->
                     val isCurrent = state.currentTrack?.id == track.id

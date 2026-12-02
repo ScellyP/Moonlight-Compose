@@ -2,6 +2,18 @@ package com.scell.moonlight.ui
 
 import android.graphics.Color
 import android.os.Bundle
+import android.os.SystemClock
+import android.widget.Toast
+import androidx.activity.compose.BackHandler
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.dp
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
@@ -17,7 +29,10 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.navigation.compose.rememberNavController
-import com.scell.moonlight.ui.navigation.MainBottomNavigation
+import com.scell.moonlight.ui.navigation.BottomChrome
+import com.scell.moonlight.ui.navigation.LocalBottomChromeHeight
+import com.scell.moonlight.ui.navigation.Routes
+import com.scell.moonlight.ui.navigation.navigateToTab
 import com.scell.moonlight.ui.navigation.MoonlightNavHost
 import com.scell.moonlight.ui.theme.AppBackground
 import com.scell.moonlight.ui.theme.MoonlightTheme
@@ -59,12 +74,41 @@ class ComposeActivity : ComponentActivity() {
         setContent {
             MoonlightTheme {
                 val navController = rememberNavController()
-                Scaffold(containerColor = AppBackground) { _ ->
-                    // The nav bar floats over the content, so content ignores Scaffold padding
-                    // and lists add their own bottom inset in later stages.
-                    Box(Modifier.fillMaxSize().background(AppBackground)) {
-                        MoonlightNavHost(navController)
-                        Box(Modifier.align(Alignment.BottomCenter)) { MainBottomNavigation(navController) }
+                val density = LocalDensity.current
+                var chromeHeight by remember { mutableStateOf(0.dp) }
+                var lastBackMs by remember { mutableLongStateOf(0L) }
+
+                // Back: any other tab goes to Home first, then two presses within 2 s leave the app.
+                // Dialogs and sheets added in later stages register their own BackHandler; Compose runs the
+                // innermost enabled one first, which is the same priority chain window.handleBack walked in JS.
+                BackHandler {
+                    val route = navController.currentBackStackEntry?.destination?.route
+                    if (route != Routes.Home.route) {
+                        navController.navigateToTab(Routes.Home)
+                    } else {
+                        val now = SystemClock.elapsedRealtime()
+                        if (now - lastBackMs < 2000L) {
+                            finish()
+                        } else {
+                            lastBackMs = now
+                            Toast.makeText(this@ComposeActivity, "Press back again to exit", Toast.LENGTH_SHORT).show()
+                        }
+                    }
+                }
+
+                CompositionLocalProvider(LocalBottomChromeHeight provides chromeHeight) {
+                    Scaffold(containerColor = AppBackground) { _ ->
+                        // The bottom bar floats over the content, so content ignores Scaffold padding and
+                        // lists use LocalBottomChromeHeight as their bottom padding.
+                        Box(Modifier.fillMaxSize().background(AppBackground)) {
+                            MoonlightNavHost(navController)
+                            BottomChrome(
+                                navController,
+                                Modifier.align(Alignment.BottomCenter).onSizeChanged {
+                                    chromeHeight = with(density) { it.height.toDp() }
+                                },
+                            )
+                        }
                     }
                 }
             }

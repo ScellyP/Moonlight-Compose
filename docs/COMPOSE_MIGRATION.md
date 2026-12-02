@@ -7,7 +7,7 @@ structured like Spotui, keeping every existing Moonlight feature and data format
 | :-- | :-- | :-- |
 | 0 | Compose build setup, theme, edge-to-edge activity, nav host, bottom nav, placeholder tabs | done |
 | 1 | State layer: Track, PlayQueue, LibraryScanner, PlayerController, PlayerViewModel over PlaybackService | written, needs device test |
-| 2 | Shell: mini-player, back handling, icons as vector drawables | |
+| 2 | Shell: mini-player, dock icons as vectors, back handling | written, needs device test |
 | 3 | Now Playing: artwork pager, seekbar scrub guard, cover-art tint (Palette) | |
 | 4 | Home / Songs / album lists, swipe-to-queue, song menu as ModalBottomSheet | |
 | 5 | Search and Download tabs | |

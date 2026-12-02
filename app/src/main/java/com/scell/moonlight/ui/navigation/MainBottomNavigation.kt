@@ -1,5 +1,10 @@
 package com.scell.moonlight.ui.navigation
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -11,7 +16,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
-
+import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -27,40 +32,48 @@ import androidx.compose.ui.unit.sp
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.currentBackStackEntryAsState
+import com.scell.moonlight.player.PlayerController
+import com.scell.moonlight.ui.components.MiniPlayer
+
+fun NavHostController.navigateToTab(tab: Routes) {
+    navigate(tab.route) {
+        popUpTo(graph.findStartDestination().id) { saveState = true }
+        launchSingleTop = true
+        restoreState = true
+    }
+}
 
 /**
- * Moonlight's own bottom dock: a plain Row of five tabs over a transparent-to-black scrim, with no ripple
- * and no selection pill (selected tab = full white, others dimmed). Written from scratch rather than
- * wrapping Material's NavigationBar. The mini-player is placed above this in Stage 2.
+ * Everything that floats at the bottom: the mini-player (hidden on Now playing, as in the page) above the
+ * dock, over a transparent-to-black fade. Written from scratch rather than wrapping Material's NavigationBar.
  */
 @Composable
-fun MainBottomNavigation(navController: NavHostController) {
+fun BottomChrome(navController: NavHostController, modifier: Modifier = Modifier) {
     val backStack by navController.currentBackStackEntryAsState()
     val current = backStack?.destination?.route
+    val state = PlayerController.state
 
     Column(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
             .background(Brush.verticalGradient(listOf(Color.Transparent, Color.Black)))
             .navigationBarsPadding(),
     ) {
+        AnimatedVisibility(
+            visible = state.currentTrack != null && current != Routes.NowPlaying.route,
+            enter = slideInVertically { it / 2 } + fadeIn(),
+            exit = slideOutVertically { it / 2 } + fadeOut(),
+        ) {
+            MiniPlayer(state = state, onOpen = { navController.navigateToTab(Routes.NowPlaying) })
+        }
+
         Row(
             modifier = Modifier.fillMaxWidth().height(64.dp),
             horizontalArrangement = Arrangement.SpaceEvenly,
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Routes.tabs.forEach { tab ->
-                DockItem(
-                    tab = tab,
-                    selected = current == tab.route,
-                    onClick = {
-                        navController.navigate(tab.route) {
-                            popUpTo(navController.graph.findStartDestination().id) { saveState = true }
-                            launchSingleTop = true
-                            restoreState = true
-                        }
-                    },
-                )
+                DockItem(tab = tab, selected = current == tab.route, onClick = { navController.navigateToTab(tab) })
             }
         }
     }
@@ -80,9 +93,9 @@ private fun RowScope.DockItem(tab: Routes, selected: Boolean, onClick: () -> Uni
             )
             .padding(vertical = 8.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(2.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
-        Icon(tab.icon, contentDescription = null, tint = tint)
-        Text(tab.label, color = tint, fontSize = 11.sp, maxLines = 1)
+        Icon(tab.icon, contentDescription = null, tint = tint, modifier = Modifier.size(24.dp))
+        Text(tab.label, color = tint, fontSize = 10.sp, maxLines = 1)
     }
 }
