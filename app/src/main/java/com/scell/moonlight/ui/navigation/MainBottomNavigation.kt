@@ -9,6 +9,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
@@ -34,6 +35,7 @@ import androidx.navigation.NavHostController
 import androidx.navigation.compose.currentBackStackEntryAsState
 import com.scell.moonlight.player.PlayerController
 import com.scell.moonlight.ui.components.MiniPlayer
+import com.scell.moonlight.ui.theme.AppBackground
 
 fun NavHostController.navigateToTab(tab: Routes) {
     navigate(tab.route) {
@@ -53,27 +55,30 @@ fun BottomChrome(navController: NavHostController, modifier: Modifier = Modifier
     val current = backStack?.destination?.route
     val state = PlayerController.state
 
-    Column(
-        modifier = modifier
-            .fillMaxWidth()
-            .background(Brush.verticalGradient(listOf(Color.Transparent, Color.Black)))
-            .navigationBarsPadding(),
-    ) {
-        AnimatedVisibility(
-            visible = state.currentTrack != null && current != Routes.NowPlaying.route,
-            enter = slideInVertically { it / 2 } + fadeIn(),
-            exit = slideOutVertically { it / 2 } + fadeOut(),
-        ) {
-            MiniPlayer(state = state, onOpen = { navController.navigateToTab(Routes.NowPlaying) })
-        }
+    Column(modifier = modifier.fillMaxWidth()) {
+        // A short fade so lists dim out gradually instead of being cut off by the bar.
+        Box(
+            Modifier.fillMaxWidth().height(16.dp)
+                .background(Brush.verticalGradient(listOf(Color.Transparent, AppBackground.copy(alpha = 0.94f))))
+        )
+        // The bar itself is nearly solid, like the page's dock, so list text never shows through the labels.
+        Column(Modifier.fillMaxWidth().background(AppBackground.copy(alpha = 0.94f)).navigationBarsPadding()) {
+            AnimatedVisibility(
+                visible = state.currentTrack != null && current != Routes.NowPlaying.route,
+                enter = slideInVertically { it / 2 } + fadeIn(),
+                exit = slideOutVertically { it / 2 } + fadeOut(),
+            ) {
+                MiniPlayer(state = state, onOpen = { navController.navigateToTab(Routes.NowPlaying) })
+            }
 
-        Row(
-            modifier = Modifier.fillMaxWidth().height(64.dp),
-            horizontalArrangement = Arrangement.SpaceEvenly,
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Routes.tabs.forEach { tab ->
-                DockItem(tab = tab, selected = current == tab.route, onClick = { navController.navigateToTab(tab) })
+            Row(
+                modifier = Modifier.fillMaxWidth().height(64.dp),
+                horizontalArrangement = Arrangement.SpaceEvenly,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Routes.tabs.forEach { tab ->
+                    DockItem(tab = tab, selected = current == tab.route, onClick = { navController.navigateToTab(tab) })
+                }
             }
         }
     }
