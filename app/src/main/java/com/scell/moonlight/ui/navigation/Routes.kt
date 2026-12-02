@@ -21,6 +21,8 @@ sealed class Routes(val route: String, val label: String, val icon: ImageVector)
     data object Download : Routes("download", "Download", Icons.Filled.KeyboardArrowDown)
 
     companion object {
-        val tabs = listOf(Home, Songs, Search, NowPlaying, Download)
+        // A getter, not a stored value: the objects above extend Routes, so initialising Routes.Home runs this
+        // companion first, and a stored list would capture Home/Songs/... while they are still null.
+        val tabs: List<Routes> get() = listOf(Home, Songs, Search, NowPlaying, Download)
     }
 }
