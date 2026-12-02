@@ -112,7 +112,7 @@ fun SongsScreen(onBack: () -> Unit, vm: PlayerViewModel = activityViewModel()) {
                 item(key = "header") {
                     Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                         TrackCover(
-                            shown.firstOrNull()?.id ?: "",
+                            (state.currentTrack?.id ?: tracks.firstOrNull()?.id) ?: "",
                             Modifier.fillMaxWidth(0.62f).widthIn(max = 232.dp).aspectRatio(1f),
                             72.dp,
                             RoundedCornerShape(6.dp),

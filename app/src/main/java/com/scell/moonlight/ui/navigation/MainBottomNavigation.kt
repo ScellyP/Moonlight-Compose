@@ -59,10 +59,10 @@ fun BottomChrome(navController: NavHostController, modifier: Modifier = Modifier
         // A short fade so lists dim out gradually instead of being cut off by the bar.
         Box(
             Modifier.fillMaxWidth().height(16.dp)
-                .background(Brush.verticalGradient(listOf(Color.Transparent, tint.bg.copy(alpha = 0.94f))))
+                .background(Brush.verticalGradient(listOf(Color.Transparent, tint.bg.copy(alpha = 1f))))
         )
         // The bar itself is nearly solid, like the page's dock, so list text never shows through the labels.
-        Column(Modifier.fillMaxWidth().background(tint.bg.copy(alpha = 0.94f)).navigationBarsPadding()) {
+        Column(Modifier.fillMaxWidth().background(tint.bg.copy(alpha = 1f)).navigationBarsPadding()) {
             AnimatedVisibility(
                 visible = state.currentTrack != null && current != Routes.NowPlaying.route,
                 enter = fadeIn(tween(100)),

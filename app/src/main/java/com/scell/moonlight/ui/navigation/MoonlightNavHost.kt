@@ -2,9 +2,8 @@ package com.scell.moonlight.ui.navigation
 
 import android.content.Context
 import android.content.Intent
-import androidx.compose.animation.fadeIn
+import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
-import androidx.compose.animation.core.tween
 import androidx.compose.material3.Button
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -18,18 +17,15 @@ import com.scell.moonlight.ui.screens.NowPlayingScreen
 import com.scell.moonlight.ui.screens.PlaceholderScreen
 import com.scell.moonlight.ui.screens.SongsScreen
 
-/** Quick 150 ms fades between tabs. */
-private const val FADE_MS = 150
-
 @Composable
 fun MoonlightNavHost(navController: NavHostController, modifier: Modifier = Modifier) {
     NavHost(
         navController = navController,
         startDestination = Routes.Home.route,
         modifier = modifier,
-        enterTransition = { fadeIn(tween(FADE_MS)) },
+        enterTransition = { EnterTransition.None },
         exitTransition = { ExitTransition.None },
-        popEnterTransition = { fadeIn(tween(FADE_MS)) },
+        popEnterTransition = { EnterTransition.None },
         popExitTransition = { ExitTransition.None },
     ) {
         composable(Routes.Home.route) {
