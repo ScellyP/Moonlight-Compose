@@ -6,6 +6,9 @@ import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.viewModels
+import com.scell.moonlight.player.PlayerController
+import com.scell.moonlight.player.PlayerViewModel
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -26,6 +29,18 @@ import com.scell.moonlight.ui.theme.MoonlightTheme
  * core-splashscreen swap is Stage 6.
  */
 class ComposeActivity : ComponentActivity() {
+    private val playerVm: PlayerViewModel by viewModels()
+
+    override fun onStart() {
+        super.onStart()
+        PlayerController.attachMediaButtons()   // notification / lock-screen Next and Previous drive our queue
+    }
+
+    override fun onResume() {
+        super.onResume()
+        playerVm.refresh()                       // also picks up access granted in Settings
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         CrashReporter.install(this)
         val crash = CrashReporter.pending(this)
