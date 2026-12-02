@@ -27,6 +27,13 @@ import com.scell.moonlight.ui.theme.MoonlightTheme
  */
 class ComposeActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
+        CrashReporter.install(this)
+        val crash = CrashReporter.pending(this)
+        if (crash != null) {                      // last run crashed: show why instead of starting the UI
+            super.onCreate(savedInstanceState)
+            CrashReporter.show(this, crash)
+            return
+        }
         enableEdgeToEdge(
             statusBarStyle = SystemBarStyle.dark(Color.TRANSPARENT),
             navigationBarStyle = SystemBarStyle.dark(Color.TRANSPARENT),
