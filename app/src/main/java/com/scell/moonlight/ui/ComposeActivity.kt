@@ -90,7 +90,11 @@ class ComposeActivity : ComponentActivity() {
     override fun onDestroy() {
         if (downloaderAttached) {
             val downloader = com.scell.moonlight.SongDownloader.getInstance(applicationContext)
-            if (downloader.shouldKeepAliveOnDestroy()) downloader.detach() else downloader.release()
+            if (downloader.shouldKeepAliveOnDestroy()) downloader.detach()
+            else {
+                downloader.release()                       // its jobs end here, so the wizard cannot wait for them
+                com.scell.moonlight.player.DownloadWizard.leave()
+            }
         }
         super.onDestroy()
     }
