@@ -194,11 +194,11 @@ object DownloadWizard {
 
     fun pasteText(text: String) {
         val links = parseLinks(text)
-        if (links.isEmpty()) { setMessage("No song link on the clipboard. Copy a link, then tap again."); return }
+        if (links.isEmpty()) { showMessage("No song link on the clipboard. Copy a link, then tap again."); return }
         start(links)
     }
 
-    fun setMessage(text: String) { if (step == Step.PASTE) message = text }
+    fun showMessage(text: String) { if (step == Step.PASTE) message = text }
 
     fun progress(id: String, d: JSONObject) {
         val item = jobs[id]?.second ?: return
