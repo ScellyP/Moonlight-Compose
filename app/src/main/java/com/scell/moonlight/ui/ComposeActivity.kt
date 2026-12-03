@@ -28,7 +28,9 @@ import androidx.compose.foundation.background
 import androidx.compose.material3.Scaffold
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.navigation.compose.rememberNavController
+import com.scell.moonlight.ui.components.Starfield
 import com.scell.moonlight.ui.navigation.BottomChrome
 import com.scell.moonlight.ui.navigation.LocalBottomChromeHeight
 import com.scell.moonlight.ui.navigation.Routes
@@ -40,8 +42,7 @@ import com.scell.moonlight.ui.theme.MoonlightTheme
 /**
  * Entry point of the native UI. Edge-to-edge with the navigation bar
  * contrast scrim off, then one Compose tree (theme -> nav host + bottom navigation).
- * Splash: the window background is already the app's dark "ink" colour (Theme.Moonlight); the
- * core-splashscreen swap is Stage 6.
+ * Splash: core-splashscreen shows the moon on "ink" until the first library scan has finished (at most 3 s).
  */
 class ComposeActivity : ComponentActivity() {
     private val playerVm: PlayerViewModel by viewModels()
@@ -100,6 +101,15 @@ class ComposeActivity : ComponentActivity() {
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        val splash = installSplashScreen()
+        val launchedAt = SystemClock.elapsedRealtime()
+        var sawScan = false
+        splash.setKeepOnScreenCondition {
+            val elapsed = SystemClock.elapsedRealtime() - launchedAt
+            if (playerVm.scanning.value) sawScan = true
+            val ready = if (!playerVm.hasAccess.value) elapsed > 300 else sawScan && !playerVm.scanning.value
+            !ready && elapsed < 3000
+        }
         CrashReporter.install(this)
         val crash = CrashReporter.pending(this)
         if (crash != null) {                      // last run crashed: show why instead of starting the UI
@@ -146,6 +156,7 @@ class ComposeActivity : ComponentActivity() {
                         // The bottom bar floats over the content, so content ignores Scaffold padding and
                         // lists use LocalBottomChromeHeight as their bottom padding.
                         Box(Modifier.fillMaxSize().background(tint.bg)) {
+                            Starfield()
                             MoonlightNavHost(navController)
                             BottomChrome(
                                 navController,

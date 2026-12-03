@@ -103,6 +103,7 @@ dependencies {
     implementation 'androidx.activity:activity-ktx:1.9.2'
     implementation 'androidx.documentfile:documentfile:1.0.1'
     implementation 'androidx.core:core-ktx:1.13.1'
+    implementation 'androidx.core:core-splashscreen:1.0.1'
 
     // Serves the app's own page from an https origin
     // (https://appassets.androidplatform.net/) instead of file:// — see
