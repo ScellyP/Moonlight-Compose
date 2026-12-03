@@ -51,7 +51,17 @@ class LibraryScanner(private val context: Context) {
             .distinctBy { try { it.canonicalPath } catch (e: Exception) { it.absolutePath } }
 
         val library = SongLibrary(audioRoot, songsRoot, File(playerRoot, "playlists"))
+        // Same housekeeping as the classic scan (non-destructive, repeat-safe): folder playlists get their files,
+        // and songs moved between folders keep their playlists.
+        try {
+            library.ensureSongsDir()
+            library.migrateFolders(files)
+            library.relinkAndBackfill(files)
+        } catch (e: Exception) {
+            // Playlist files are an addition: the scan works without them.
+        }
         val membership = try { library.membership() } catch (e: Exception) { emptyMap() }
+        val exclusions = try { library.exclusions() } catch (e: Exception) { emptyMap() }
         val edits = SongEdits(File(playerRoot, "song-edits.json"))
 
         val cacheFile = File(context.cacheDir, "compose-tags.json")
@@ -60,7 +70,7 @@ class LibraryScanner(private val context: Context) {
         val pool = Executors.newFixedThreadPool(4)
         files.forEachIndexed { i, f ->
             pool.execute {
-                results[i] = try { build(f, library, membership, edits, cache) } catch (e: Exception) { null }
+                results[i] = try { build(f, library, membership, exclusions, edits, cache) } catch (e: Exception) { null }
             }
         }
         pool.shutdown()
@@ -73,6 +83,7 @@ class LibraryScanner(private val context: Context) {
         f: File,
         library: SongLibrary,
         membership: Map<String, List<String>>,
+        exclusions: Map<String, Set<String>>,
         edits: SongEdits,
         cache: ConcurrentHashMap<String, JSONObject>,
     ): Track {
@@ -102,7 +113,11 @@ class LibraryScanner(private val context: Context) {
         // Old folder playlist (first folder under the root) plus every playlist file that lists the song.
         val names = LinkedHashSet<String>()
         val slash = relative.indexOf('/')
-        if (slash > 0) names.add(relative.substring(0, slash))
+        if (slash > 0) {
+            val folder = relative.substring(0, slash)
+            // Taken out of its folder's playlist ("Remove from this playlist"): the folder no longer counts.
+            if (exclusions[folder.lowercase()]?.contains(ref) != true) names.add(folder)
+        }
         membership[ref]?.let { names.addAll(it) }
 
         return Track(
