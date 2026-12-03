@@ -62,9 +62,9 @@ class PlayerViewModel(app: Application) : AndroidViewModel(app) {
             PlayerController.setLibrary(list)
             _scanning.value = false
             pendingPlay?.let { (path, playlist) ->
-                pendingPlay = null
                 val ids = (if (playlist.isEmpty()) list else list.filter { t -> t.playlists.any { it.equals(playlist, true) } }).map { it.id }
-                if (path in ids) PlayerController.play(ids, path)
+                if (path in ids) { pendingPlay = null; PlayerController.play(ids, path) }
+                else if (!rescanQueued) pendingPlay = null          // not found and no scan left to wait for
             }
             if (rescanQueued) { rescanQueued = false; refresh() }
         }

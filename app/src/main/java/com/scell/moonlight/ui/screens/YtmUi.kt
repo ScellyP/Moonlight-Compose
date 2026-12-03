@@ -15,7 +15,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyListScope
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -145,7 +145,7 @@ fun LazyListScope.ytmSearch(
             }
             if (data.artists.isNotEmpty()) {
                 sectionTitle("ytm-artists-h", "Artists (${data.artists.size})")
-                items(data.artists, key = { "ytm-ar-" + it.id }) { a ->
+                itemsIndexed(data.artists, key = { i, a -> "ytm-ar-$i-" + a.id }) { _, a ->
                     InfoRow(
                         { Thumb(a.avatarUrl, 48, true, (a.name.firstOrNull() ?: '?').uppercaseChar().toString()) },
                         AnnotatedString(a.name), "Artist • Tap to browse discography & songs",
@@ -154,7 +154,7 @@ fun LazyListScope.ytmSearch(
             }
             if (data.tracks.isNotEmpty()) {
                 sectionTitle("ytm-songs-h", "Songs (${data.tracks.size})")
-                items(data.tracks, key = { "ytm-tr-" + it.videoId }) { t ->
+                itemsIndexed(data.tracks, key = { i, t -> "ytm-tr-$i-" + t.videoId }) { _, t ->
                     TrackLine(t, null, onClick = { onDownload(t) }, onDownload = { onDownload(t) })
                 }
             }
@@ -205,7 +205,7 @@ fun LazyListScope.ytmArtist(
             "Fetching catalog for ${album?.title ?: b.artist.name}.")
         b.tracks.isEmpty() && (album != null || b.albums.isEmpty()) -> statusNote("ytm-nothing", "Nothing found", "This section does not have any items available.")
         b.tracks.isEmpty() -> {
-            items(b.albums.chunked(2), key = { "ytm-al-" + it.first().id + (it.first().params ?: "") }) { pair ->
+            itemsIndexed(b.albums.chunked(2), key = { i, pair -> "ytm-al-$i-" + pair.first().id }) { _, pair ->
                 Row(Modifier.fillMaxWidth().padding(bottom = 14.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     for (al in pair) {
                         Column(Modifier.weight(1f).clickable(role = Role.Button) { b.openAlbum(al) }) {
@@ -225,7 +225,7 @@ fun LazyListScope.ytmArtist(
             loadMore(b, tint, "Load more")
         }
         else -> {
-            items(b.tracks, key = { "ytm-t-" + it.videoId }) { t ->
+            itemsIndexed(b.tracks, key = { i, t -> "ytm-t-$i-" + t.videoId }) { _, t ->
                 TrackLine(t, t.videoId in b.selected, onClick = { b.toggle(t.videoId) }, onDownload = null)
             }
             loadMore(b, tint, "Load more songs")
