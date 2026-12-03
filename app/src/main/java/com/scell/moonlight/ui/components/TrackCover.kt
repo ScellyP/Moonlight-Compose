@@ -35,9 +35,23 @@ fun TrackCover(
     shape: Shape = RectangleShape,
 ) {
     val tint = LocalTint.current
-    val art by produceState<ImageBitmap?>(null, trackId) {
-        value = if (trackId == null) null else withContext(Dispatchers.IO) {
-            ArtworkLoader.load(trackId)?.let { BitmapFactory.decodeByteArray(it, 0, it.size)?.asImageBitmap() }
+    // Thumbnails (list rows) are decoded smaller than the big covers; both are kept decoded so a row that
+    // scrolls back into view shows its cover on the first frame instead of flashing the placeholder.
+    val maxPx = if (iconSize <= 30.dp) 256 else 512
+    val key = trackId?.let { "$it#$maxPx" }
+    val art by produceState<ImageBitmap?>(key?.let { CoverBitmaps.get(it) }, key) {
+        if (key == null || trackId == null) { value = null; return@produceState }
+        val hit = CoverBitmaps.get(key)
+        if (hit != null) { value = hit; return@produceState }
+        value = withContext(Dispatchers.IO) {
+            ArtworkLoader.load(trackId)?.let { bytes ->
+                val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
+                var sample = 1
+                while (bounds.outWidth / (sample * 2) >= maxPx && bounds.outHeight / (sample * 2) >= maxPx) sample *= 2
+                BitmapFactory.decodeByteArray(bytes, 0, bytes.size, BitmapFactory.Options().apply { inSampleSize = sample })
+                    ?.asImageBitmap()?.also { CoverBitmaps.put(key, it) }
+            }
         }
     }
     Box(
@@ -51,4 +65,13 @@ fun TrackCover(
             Icon(MoonIcons.MoonMusic, contentDescription = null, tint = tint.muted, modifier = Modifier.size(iconSize))
         }
     }
+}
+
+/** Decoded covers shared by every list and screen, capped at about 32 MB. */
+private object CoverBitmaps {
+    private val cache = object : android.util.LruCache<String, ImageBitmap>(32 * 1024 * 1024) {
+        override fun sizeOf(key: String, value: ImageBitmap) = value.width * value.height * 4
+    }
+    fun get(key: String): ImageBitmap? = cache.get(key)
+    fun put(key: String, bitmap: ImageBitmap) { cache.put(key, bitmap) }
 }
