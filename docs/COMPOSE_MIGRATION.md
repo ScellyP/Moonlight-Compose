@@ -10,6 +10,7 @@ structured like Spotui, keeping every existing Moonlight feature and data format
 | 2 | Shell: mini-player, dock icons as vectors, back handling | written, needs device test |
 | 3 | Now Playing: cover pager, seek bar with scrub guard, cover-art tint | written, needs device test |
 | 4a | Songs list: rows, swipe to queue, song sheet, find box | written, needs device test |
+| 4b | Home: greeting, moon, scan, stats, quick tiles, playlist shelves | written, needs device test |
 | 4 | Home / Songs / album lists, swipe-to-queue, song menu as ModalBottomSheet | |
 | 5 | Search and Download tabs | |
 | 6 | Podcasts, settings drawer, dialogs, fonts, moon theme, core-splashscreen | |

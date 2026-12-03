@@ -13,6 +13,8 @@ import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import com.scell.moonlight.MainActivity
+import com.scell.moonlight.ui.activityViewModel
+import com.scell.moonlight.ui.screens.HomeScreen
 import com.scell.moonlight.ui.screens.NowPlayingScreen
 import com.scell.moonlight.ui.screens.PlaceholderScreen
 import com.scell.moonlight.ui.screens.SongsScreen
@@ -29,10 +31,11 @@ fun MoonlightNavHost(navController: NavHostController, modifier: Modifier = Modi
         popExitTransition = { ExitTransition.None },
     ) {
         composable(Routes.Home.route) {
-            val context = LocalContext.current
-            PlaceholderScreen("Home", "Native Home arrives in Stage 4") {
-                Button(onClick = { openClassicUi(context) }) { Text("Open classic UI") }
-            }
+            val vm = activityViewModel()
+            HomeScreen(onOpenList = { name ->
+                vm.selectList(name)
+                navController.navigateToTab(Routes.Songs)
+            })
         }
         composable(Routes.Songs.route) { SongsScreen(onBack = { navController.navigateToTab(Routes.Home) }) }
         composable(Routes.Search.route) { PlaceholderScreen("Search", "Native Search arrives in Stage 5") }

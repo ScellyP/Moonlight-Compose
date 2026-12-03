@@ -144,4 +144,8 @@ object MoonIcons {
             "M3.4 15.4h17.2M3.4 20.2h17.2",
         )
     }
+
+    val Refresh: ImageVector by lazy {
+        build("refresh", false, "M19.5 12a7.5 7.5 0 0 1-13.1 5", "M4.5 12a7.5 7.5 0 0 1 13.1-5", "M17.8 3.5v3.7h-3.7M6.2 20.5v-3.7h3.7")
+    }
 }

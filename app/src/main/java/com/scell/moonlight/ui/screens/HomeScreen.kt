@@ -1,0 +1,217 @@
+package com.scell.moonlight.ui.screens
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.Canvas
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.vector.PathParser
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.drawscope.scale
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.scell.moonlight.player.MoonPhase
+import com.scell.moonlight.player.PlayerViewModel
+import com.scell.moonlight.ui.activityViewModel
+import com.scell.moonlight.ui.components.TrackCover
+import com.scell.moonlight.ui.icons.MoonIcons
+import com.scell.moonlight.ui.navigation.LocalBottomChromeHeight
+import com.scell.moonlight.ui.theme.LocalTint
+import java.util.Calendar
+
+private const val QUICK_TILES = 6
+private const val HIDE_ALL_ABOVE = 8
+
+private class HomeList(val name: String?, val title: String, val count: Int, val coverId: String?)
+
+private fun greeting(): String = when (Calendar.getInstance().get(Calendar.HOUR_OF_DAY)) {
+    in 5..11 -> "Good morning"
+    in 12..17 -> "Good afternoon"
+    in 18..21 -> "Good evening"
+    else -> "Good night"
+}
+
+/**
+ * The main screen: greeting, today's moon with the scan button, the two counts, quick-access tiles and the
+ * constellations (playlists) shelf. Recently played and podcast channels come back with the stages that bring
+ * play history and podcasts over; "Made for you" shows only All songs until Liked and Recent exist natively.
+ */
+@Composable
+fun HomeScreen(onOpenList: (String?) -> Unit, vm: PlayerViewModel = activityViewModel()) {
+    val tint = LocalTint.current
+    val tracks by vm.tracks.collectAsState()
+    val scanning by vm.scanning.collectAsState()
+    val moon = remember { MoonPhase.now() }
+
+    val lists = remember(tracks) {
+        val names = tracks.flatMap { it.playlists }.distinct().sortedBy { it.lowercase() }
+        names.map { n ->
+            val songs = tracks.filter { n in it.playlists }
+            HomeList(n, n, songs.size, songs.firstOrNull()?.id)
+        }
+    }
+    val all = HomeList(null, "All songs", tracks.size, tracks.firstOrNull()?.id)
+    val tiles = (if (lists.size > HIDE_ALL_ABOVE) lists else listOf(all) + lists).take(QUICK_TILES)
+
+    LazyColumn(
+        Modifier.fillMaxSize().statusBarsPadding(),
+        contentPadding = PaddingValues(bottom = LocalBottomChromeHeight.current + 8.dp),
+    ) {
+        item(key = "greeting") {
+            Text(
+                greeting(), color = tint.text, fontSize = 25.sp, fontWeight = FontWeight.Bold,
+                modifier = Modifier.padding(start = 28.dp, end = 20.dp, top = 20.dp, bottom = 8.dp),
+            )
+        }
+        item(key = "hero") {
+            Column(Modifier.padding(start = 20.dp, end = 20.dp, top = 4.dp, bottom = 16.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    MoonBadge(moon.fraction, Modifier.size(48.dp))
+                    Spacer(Modifier.width(12.dp))
+                    Text(moon.name, color = tint.muted, fontSize = 14.sp, modifier = Modifier.weight(1f))
+                    Row(
+                        Modifier
+                            .border(1.dp, tint.text.copy(alpha = 0.35f), CircleShape)
+                            .clickable(enabled = !scanning, role = Role.Button) { vm.refresh() }
+                            .padding(horizontal = 14.dp, vertical = 9.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Icon(MoonIcons.Refresh, null, tint = tint.text, modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Text(if (scanning) "Scanning..." else "Scan the sky", color = tint.text, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                    }
+                }
+                Spacer(Modifier.height(12.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(22.dp)) {
+                    Stat(lists.size, "CONSTELLATIONS")
+                    Stat(tracks.size, "STARS")
+                }
+            }
+        }
+        if (tiles.isNotEmpty()) {
+            item(key = "tiles") {
+                Column(Modifier.padding(horizontal = 14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    tiles.chunked(2).forEach { pair ->
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            pair.forEach { l ->
+                                Tile(l, Modifier.weight(1f)) { onOpenList(l.name) }
+                            }
+                            if (pair.size == 1) Spacer(Modifier.weight(1f))
+                        }
+                    }
+                }
+            }
+        }
+        item(key = "made-h") { ShelfTitle("Made for you") }
+        item(key = "made") {
+            LazyRow(contentPadding = PaddingValues(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                item { Card(all, "Your whole sky") { onOpenList(null) } }
+            }
+        }
+        if (lists.isNotEmpty()) {
+            item(key = "lists-h") { ShelfTitle("Constellations") }
+            item(key = "lists") {
+                LazyRow(contentPadding = PaddingValues(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    items(lists, key = { it.name ?: "" }) { l ->
+                        Card(l, if (l.count == 0) "No songs yet" else "${l.count} ${if (l.count == 1) "song" else "songs"}") { onOpenList(l.name) }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ShelfTitle(text: String) {
+    Text(
+        text, color = LocalTint.current.text, fontSize = 20.sp, fontWeight = FontWeight.Bold,
+        modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 22.dp, bottom = 10.dp),
+    )
+}
+
+@Composable
+private fun Stat(value: Int, label: String) {
+    val tint = LocalTint.current
+    Row(verticalAlignment = Alignment.Bottom) {
+        Text(value.toString(), color = tint.text, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+        Spacer(Modifier.width(6.dp))
+        Text(label, color = tint.muted, fontSize = 10.sp, letterSpacing = 1.sp)
+    }
+}
+
+@Composable
+private fun Tile(list: HomeList, modifier: Modifier, onClick: () -> Unit) {
+    val tint = LocalTint.current
+    Row(
+        modifier.height(56.dp).background(tint.text.copy(alpha = 0.09f), RoundedCornerShape(6.dp))
+            .clip(RoundedCornerShape(6.dp)).clickable(role = Role.Button, onClick = onClick),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        TrackCover(list.coverId ?: "", Modifier.size(56.dp), 26.dp, RoundedCornerShape(0.dp))
+        Text(
+            list.title, color = tint.text, fontSize = 13.sp, fontWeight = FontWeight.Bold,
+            maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(horizontal = 10.dp),
+        )
+    }
+}
+
+@Composable
+private fun Card(list: HomeList, caption: String, onClick: () -> Unit) {
+    val tint = LocalTint.current
+    Column(Modifier.width(138.dp).clickable(role = Role.Button, onClick = onClick)) {
+        TrackCover(list.coverId ?: "", Modifier.size(138.dp), 52.dp, RoundedCornerShape(6.dp))
+        Spacer(Modifier.height(8.dp))
+        Text(list.title, color = tint.text, fontSize = 14.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(caption, color = tint.muted, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    }
+}
+
+/** The moon: a faint disc with its rim, and the lit part of today's phase (viewBox 200, as in moon-theme.js). */
+@Composable
+private fun MoonBadge(fraction: Double, modifier: Modifier) {
+    val color = LocalTint.current.text
+    val lit = remember(fraction) {
+        val d = MoonPhase.litPath(fraction, 100.0, 100.0, 85.0)
+        if (d.isEmpty()) null else PathParser().parsePathString(d).toPath()
+    }
+    Canvas(modifier) {
+        val k = size.minDimension / 200f
+        scale(k, k, pivot = Offset.Zero) {
+            drawCircle(color.copy(alpha = 0.12f), radius = 88f, center = Offset(100f, 100f))
+            drawCircle(color.copy(alpha = 0.5f), radius = 88f, center = Offset(100f, 100f), style = Stroke(6f))
+            lit?.let { drawPath(it, color) }
+        }
+    }
+}
