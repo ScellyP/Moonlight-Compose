@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -56,6 +57,8 @@ fun SongRow(
     onMore: () -> Unit,
     onQueue: () -> Unit,
     modifier: Modifier = Modifier,
+    tokens: List<String> = emptyList(),
+    showCover: Boolean = false,
 ) {
     val tint = LocalTint.current
     val density = LocalDensity.current
@@ -108,6 +111,10 @@ fun SongRow(
                 .padding(start = 20.dp, end = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
+            if (showCover) {
+                TrackCover(track.id, Modifier.padding(vertical = 6.dp).size(48.dp), 22.dp, RoundedCornerShape(4.dp))
+                Spacer(Modifier.width(12.dp))
+            }
             Column(Modifier.weight(1f).padding(vertical = 9.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     if (isCurrent) {
@@ -115,7 +122,7 @@ fun SongRow(
                         Spacer(Modifier.width(8.dp))
                     }
                     Text(
-                        track.title,
+                        highlighted(track.title, tokens, tint.accent),
                         color = if (isCurrent) tint.accent else tint.text,
                         fontSize = 16.sp,
                         maxLines = 1,
@@ -123,7 +130,7 @@ fun SongRow(
                     )
                 }
                 if (track.artist.isNotEmpty()) {
-                    Text(track.artist, color = tint.muted, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(highlighted(track.artist, tokens, tint.accent), color = tint.muted, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }
             if (track.durationSec > 0) {
@@ -150,6 +157,16 @@ private fun PlayingBars(color: androidx.compose.ui.graphics.Color) {
         drawRoundRect(color, Offset(11 * u, 3 * u), Size(3 * u, 9 * u), r)
     }
 }
+
+/** [text] with the letters that match the typed [tokens] in bold and accent colour. */
+fun highlighted(text: String, tokens: List<String>, hit: androidx.compose.ui.graphics.Color): androidx.compose.ui.text.AnnotatedString =
+    androidx.compose.ui.text.buildAnnotatedString {
+        if (tokens.isEmpty()) { append(text); return@buildAnnotatedString }
+        for ((piece, isHit) in com.scell.moonlight.player.SongSearch.highlight(text, tokens)) {
+            if (isHit) withStyle(androidx.compose.ui.text.SpanStyle(fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, color = hit)) { append(piece) }
+            else append(piece)
+        }
+    }
 
 fun formatDuration(seconds: Double): String {
     val total = seconds.toLong().coerceAtLeast(0)

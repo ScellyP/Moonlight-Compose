@@ -13,4 +13,8 @@ data class Track(
     val album: String,
     val durationSec: Double,
     val playlists: List<String>,
+    val albumArtist: String = "",
+    val genre: String = "",
+    /** Every distinct credited artist ("A; B" and the album artist split out). */
+    val artists: List<String> = emptyList(),
 )

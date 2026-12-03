@@ -17,6 +17,7 @@ import com.scell.moonlight.ui.activityViewModel
 import com.scell.moonlight.ui.screens.HomeScreen
 import com.scell.moonlight.ui.screens.NowPlayingScreen
 import com.scell.moonlight.ui.screens.PlaceholderScreen
+import com.scell.moonlight.ui.screens.SearchScreen
 import com.scell.moonlight.ui.screens.SongsScreen
 
 @Composable
@@ -38,7 +39,13 @@ fun MoonlightNavHost(navController: NavHostController, modifier: Modifier = Modi
             })
         }
         composable(Routes.Songs.route) { SongsScreen(onBack = { navController.navigateToTab(Routes.Home) }) }
-        composable(Routes.Search.route) { PlaceholderScreen("Search", "Native Search arrives in Stage 5") }
+        composable(Routes.Search.route) {
+            val vm = activityViewModel()
+            SearchScreen(onOpenList = { name ->
+                vm.selectList(name)
+                navController.navigateToTab(Routes.Songs)
+            })
+        }
         composable(Routes.NowPlaying.route) { NowPlayingScreen(onBack = { navController.navigateToTab(Routes.Songs) }) }
         composable(Routes.Download.route) { PlaceholderScreen("Download", "Native Download arrives in Stage 5") }
     }

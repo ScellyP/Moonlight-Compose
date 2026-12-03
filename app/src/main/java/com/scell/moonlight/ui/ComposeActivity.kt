@@ -56,6 +56,41 @@ class ComposeActivity : ComponentActivity() {
         playerVm.refresh()                       // also picks up access granted in Settings
     }
 
+    private var downloaderAttached = false
+
+    /** Downloads started from Search keep running through the app's own downloader; finished songs rescan the library. */
+    private fun attachDownloader() {
+        val downloader = com.scell.moonlight.SongDownloader.getInstance(applicationContext)
+        val root = java.io.File("/storage/emulated/0/Moonlight")
+        downloader.attach(
+            library = {
+                com.scell.moonlight.SongLibrary(
+                    java.io.File("/storage/emulated/0/Novel/Audio"), java.io.File(root, "Songs"), java.io.File(root, "playlists"),
+                )
+            },
+            onStatus = { _, _, _ -> },
+            onPage = { fn, args ->
+                if (fn == "onYtmBulkProgress") {
+                    try {
+                        val prog = org.json.JSONObject(args.substringAfter(", "))
+                        val status = prog.optString("status")
+                        if ((status == "done" || status == "cancelled") && prog.optInt("completed") > 0) playerVm.refresh()
+                    } catch (e: Exception) { /* a progress line we cannot read changes nothing */ }
+                }
+            },
+        )
+        downloader.warmUp()
+        downloaderAttached = true
+    }
+
+    override fun onDestroy() {
+        if (downloaderAttached) {
+            val downloader = com.scell.moonlight.SongDownloader.getInstance(applicationContext)
+            if (downloader.shouldKeepAliveOnDestroy()) downloader.detach() else downloader.release()
+        }
+        super.onDestroy()
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         CrashReporter.install(this)
         val crash = CrashReporter.pending(this)
@@ -70,6 +105,7 @@ class ComposeActivity : ComponentActivity() {
         )
         super.onCreate(savedInstanceState)
         if (android.os.Build.VERSION.SDK_INT >= 29) window.isNavigationBarContrastEnforced = false
+        attachDownloader()
 
         setContent {
             val tint = rememberTint(PlayerController.state.currentTrack?.id)

@@ -64,7 +64,7 @@ class LibraryScanner(private val context: Context) {
         val exclusions = try { library.exclusions() } catch (e: Exception) { emptyMap() }
         val edits = SongEdits(File(playerRoot, "song-edits.json"))
 
-        val cacheFile = File(context.cacheDir, "compose-tags.json")
+        val cacheFile = File(context.cacheDir, "compose-tags2.json")
         val cache = loadCache(cacheFile)
         val results = arrayOfNulls<Track>(files.size)
         val pool = Executors.newFixedThreadPool(4)
@@ -108,6 +108,7 @@ class LibraryScanner(private val context: Context) {
         val inSongs = f.absolutePath.startsWith(songsRoot.absolutePath + File.separator)
         val root = if (inSongs) songsRoot else audioRoot
         val relative = f.toRelativeString(root).replace(File.separatorChar, '/')
+        val albumArtist = tags.optString("albumArtist")
         val ref = library.refFor(f) ?: ((if (inSongs) "Songs/" else "Audio/") + relative)
 
         // Old folder playlist (first folder under the root) plus every playlist file that lists the song.
@@ -129,7 +130,23 @@ class LibraryScanner(private val context: Context) {
             album = album,
             durationSec = tags.optDouble("dur", 0.0),
             playlists = names.toList(),
+            albumArtist = albumArtist,
+            genre = tags.optString("genre"),
+            artists = distinctArtists(artist, albumArtist),
         )
+    }
+
+    /** One entry per distinct person, "A; B" split, accents and case ignored, first spelling wins. */
+    private fun distinctArtists(vararg tags: String): List<String> {
+        val seen = LinkedHashMap<String, String>()
+        for (t in tags) for (part in t.split(';', '\n', '\u0000')) {
+            val name = part.trim()
+            if (name.isEmpty()) continue
+            val key = java.text.Normalizer.normalize(name, java.text.Normalizer.Form.NFD)
+                .replace(Regex("\\p{M}+"), "").lowercase(java.util.Locale.ROOT)
+            if (!seen.containsKey(key)) seen[key] = name
+        }
+        return seen.values.toList()
     }
 
     private fun readTags(f: File): JSONObject {
@@ -141,6 +158,8 @@ class LibraryScanner(private val context: Context) {
             out.put("title", tag(MediaMetadataRetriever.METADATA_KEY_TITLE))
             out.put("artist", tag(MediaMetadataRetriever.METADATA_KEY_ARTIST))
             out.put("album", tag(MediaMetadataRetriever.METADATA_KEY_ALBUM))
+            out.put("albumArtist", tag(MediaMetadataRetriever.METADATA_KEY_ALBUMARTIST))
+            out.put("genre", tag(MediaMetadataRetriever.METADATA_KEY_GENRE))
             val ms = r.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull() ?: 0L
             out.put("dur", ms / 1000.0)
         } catch (e: Exception) {
