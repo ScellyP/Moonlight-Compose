@@ -14,6 +14,7 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import com.scell.moonlight.MainActivity
 import com.scell.moonlight.ui.activityViewModel
+import com.scell.moonlight.ui.screens.DownloadScreen
 import com.scell.moonlight.ui.screens.HomeScreen
 import com.scell.moonlight.ui.screens.NowPlayingScreen
 import com.scell.moonlight.ui.screens.PlaceholderScreen
@@ -47,7 +48,7 @@ fun MoonlightNavHost(navController: NavHostController, modifier: Modifier = Modi
             })
         }
         composable(Routes.NowPlaying.route) { NowPlayingScreen(onBack = { navController.navigateToTab(Routes.Songs) }) }
-        composable(Routes.Download.route) { PlaceholderScreen("Download", "Native Download arrives in Stage 5") }
+        composable(Routes.Download.route) { DownloadScreen() }
     }
 }
 

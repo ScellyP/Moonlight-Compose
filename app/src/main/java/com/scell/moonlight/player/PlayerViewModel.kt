@@ -53,14 +53,30 @@ class PlayerViewModel(app: Application) : AndroidViewModel(app) {
     fun refresh() {
         val app = getApplication<Application>()
         _hasAccess.value = LibraryScanner.hasPermission(app)
-        if (_scanning.value || !_hasAccess.value) return
+        if (!_hasAccess.value) return
+        if (_scanning.value) { rescanQueued = true; return }      // something changed while scanning: scan once more after
         _scanning.value = true
         viewModelScope.launch {
             val list = withContext(Dispatchers.IO) { LibraryScanner(app).scan() }
             _tracks.value = list
             PlayerController.setLibrary(list)
             _scanning.value = false
+            pendingPlay?.let { (path, playlist) ->
+                pendingPlay = null
+                val ids = (if (playlist.isEmpty()) list else list.filter { t -> t.playlists.any { it.equals(playlist, true) } }).map { it.id }
+                if (path in ids) PlayerController.play(ids, path)
+            }
+            if (rescanQueued) { rescanQueued = false; refresh() }
         }
+    }
+
+    private var rescanQueued = false
+    private var pendingPlay: Pair<String, String>? = null
+
+    /** Re-reads the library, then plays [path] with the songs of [playlist] ("" = all songs) as its queue. */
+    fun playAfterRescan(path: String, playlist: String) {
+        pendingPlay = path to playlist
+        refresh()
     }
 
     fun play(track: Track) = PlayerController.play(visibleTracks.value.map { it.id }, track.id)

@@ -13,6 +13,7 @@ structured like Spotui, keeping every existing Moonlight feature and data format
 | 4b | Home: greeting, moon, scan, stats, quick tiles, playlist shelves | written, needs device test |
 | 5a | Search tab: library search, chips, browse pages, recent searches | written, needs device test |
 | 5b | Search: "@" YouTube Music search, artist pages, downloads | written, needs device test |
+| 5c | Download tab: search-download list, paste-link wizard (download, name, playlist, place) | written, needs device test |
 | 4 | Home / Songs / album lists, swipe-to-queue, song menu as ModalBottomSheet | |
 | 5 | Search and Download tabs | |
 | 6 | Podcasts, settings drawer, dialogs, fonts, moon theme, core-splashscreen | |

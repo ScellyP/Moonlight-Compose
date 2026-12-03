@@ -60,6 +60,8 @@ class ComposeActivity : ComponentActivity() {
 
     /** Downloads started from Search keep running through the app's own downloader; finished songs rescan the library. */
     private fun attachDownloader() {
+        com.scell.moonlight.player.DownloadWizard.init(this)
+        com.scell.moonlight.player.DownloadWizard.onPlaced = { path, folder -> playerVm.playAfterRescan(path, folder) }
         val downloader = com.scell.moonlight.SongDownloader.getInstance(applicationContext)
         val root = java.io.File("/storage/emulated/0/Moonlight")
         downloader.attach(
@@ -68,8 +70,9 @@ class ComposeActivity : ComponentActivity() {
                     java.io.File("/storage/emulated/0/Novel/Audio"), java.io.File(root, "Songs"), java.io.File(root, "playlists"),
                 )
             },
-            onStatus = { _, _, _ -> },
+            onStatus = { id, status, message -> com.scell.moonlight.player.DownloadEvents.status(id, status, message) },
             onPage = { fn, args ->
+                if (fn == "onSongDownloadProgress") com.scell.moonlight.player.DownloadEvents.progress(args)
                 if (fn == "onYtmBulkProgress") {
                     try {
                         val prog = org.json.JSONObject(args.substringAfter(", "))
@@ -79,6 +82,7 @@ class ComposeActivity : ComponentActivity() {
                 }
             },
         )
+        downloader.consumeSyncStateJson()      // marks the screen ready: answers are delivered live from now on
         downloader.warmUp()
         downloaderAttached = true
     }
