@@ -58,7 +58,8 @@ android {
             signingConfig signingConfigs.fixed
             // R8 removes unused code and optimises the rest. It does NOT rename
             // anything (-dontobfuscate in proguard-rules.pro), so stack traces stay readable.
-            minifyEnabled true
+            // Fast builds by default; the workflow passes -PminifyRelease=true when the commit message contains "Final".
+            minifyEnabled project.hasProperty('minifyRelease')
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
         }
     }
