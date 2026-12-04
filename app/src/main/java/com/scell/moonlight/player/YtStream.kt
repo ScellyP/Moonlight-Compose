@@ -54,10 +54,65 @@ object YtStream {
     fun resolve(context: Context, id: String): String? {
         val now = System.currentTimeMillis()
         links[id]?.let { if (now - it.at < LINK_LIFETIME_MS) return it.url }
-        val url = SongDownloader.getInstance(context.applicationContext).resolveStreamUrl(videoIdOf(id)) ?: return null
+        val vid = videoIdOf(id)
+        // The quick way answers in well under a second; yt-dlp (slow, but thorough) is the safety net.
+        val url = (if (id in slowOnly) null else fastLink(vid))
+            ?: SongDownloader.getInstance(context.applicationContext).resolveStreamUrl(vid) ?: return null
         links[id] = Link(url, now)
         return url
     }
+
+    private val slowOnly = java.util.Collections.synchronizedSet(HashSet<String>())
+
+    /** The link did not play: forget it, and next time use the thorough way. */
+    fun invalidate(id: String): Boolean {
+        links.remove(id)
+        return slowOnly.add(id)       // false when it already failed once the thorough way too
+    }
+
+    /** Resolves a song ahead of time so that it starts instantly. Blocking. */
+    fun prefetch(context: Context, id: String) {
+        if (isOnline(id)) resolve(context, id)
+    }
+
+    /** Asks YouTube's player endpoint, as its VR app does, for the audio link: one request, no external process. */
+    private fun fastLink(videoId: String): String? = try {
+        val body = org.json.JSONObject().apply {
+            put("videoId", videoId)
+            put("contentCheckOk", true); put("racyCheckOk", true)
+            put("context", org.json.JSONObject().put("client", org.json.JSONObject().apply {
+                put("clientName", "ANDROID_VR"); put("clientVersion", VR_VERSION)
+                put("deviceMake", "Oculus"); put("deviceModel", "Quest 3")
+                put("osName", "Android"); put("osVersion", "12L"); put("androidSdkVersion", 32)
+                put("hl", "en"); put("gl", "US")
+            }))
+        }.toString()
+        val conn = (URL("https://www.youtube.com/youtubei/v1/player?prettyPrint=false").openConnection() as HttpURLConnection).apply {
+            requestMethod = "POST"; doOutput = true; connectTimeout = 5000; readTimeout = 6000
+            setRequestProperty("Content-Type", "application/json")
+            setRequestProperty("User-Agent", VR_AGENT)
+            setRequestProperty("X-YouTube-Client-Name", "28"); setRequestProperty("X-YouTube-Client-Version", VR_VERSION)
+        }
+        conn.outputStream.use { it.write(body.toByteArray()) }
+        if (conn.responseCode != 200) null else {
+            val root = org.json.JSONObject(conn.inputStream.use { it.readBytes() }.toString(Charsets.UTF_8))
+            if (root.optJSONObject("playabilityStatus")?.optString("status") != "OK") null else {
+                val formats = root.optJSONObject("streamingData")?.optJSONArray("adaptiveFormats")
+                var best: String? = null; var bestRate = -1
+                for (i in 0 until (formats?.length() ?: 0)) {
+                    val f = formats!!.getJSONObject(i)
+                    val url = f.optString("url")
+                    if (url.isEmpty() || !f.optString("mimeType").startsWith("audio/mp4")) continue     // m4a only: plays everywhere
+                    val rate = f.optInt("bitrate")
+                    if (rate > bestRate) { bestRate = rate; best = url }
+                }
+                best
+            }
+        }
+    } catch (e: Exception) { null }
+
+    private const val VR_VERSION = "1.60.19"
+    private const val VR_AGENT = "com.google.android.apps.youtube.vr.oculus/1.60.19 (Linux; U; Android 12L; eureka-user Build/SQ3A.220605.009.A1) gzip"
 
     /** The cover as JPEG bytes (at most 512 px), fetched from the network. Blocking. */
     fun loadCover(id: String): ByteArray? {

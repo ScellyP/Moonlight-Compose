@@ -217,6 +217,12 @@ object PlayerController {
                 c.prepare()
                 c.play()
             }
+            // Get the next streamed song's link ready so it starts without a wait.
+            val ctx = appContext
+            val nextId = queue.peekNext()
+            if (ctx != null && nextId != null && myToken == loadToken && YtStream.isOnline(nextId)) {
+                try { YtStream.prefetch(ctx, nextId) } catch (e: Exception) { /* it will resolve when it is its turn */ }
+            }
         }
     }
 
@@ -369,6 +375,10 @@ object PlayerController {
         }
 
         override fun onPlayerError(error: PlaybackException) {
+            // A streamed song whose link was refused is tried once more the thorough way before it is skipped.
+            state.currentTrack?.id?.let { cur ->
+                if (YtStream.isOnline(cur) && YtStream.invalidate(cur)) { load(cur); return }
+            }
             // A file that cannot be played is skipped, as in the WebView player.
             val id = queue.advance(ignoreRepeatOne = true) ?: return
             load(id)
