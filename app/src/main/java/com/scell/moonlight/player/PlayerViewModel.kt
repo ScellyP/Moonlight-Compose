@@ -31,8 +31,15 @@ class PlayerViewModel(app: Application) : AndroidViewModel(app) {
     val selectedList: StateFlow<String?> = _selectedList.asStateFlow()
 
     /** The songs of the selected playlist, in library order. */
-    val visibleTracks: StateFlow<List<Track>> = combine(_tracks, _selectedList) { all, list ->
-        if (list == null) all else all.filter { list in it.playlists }
+    val visibleTracks: StateFlow<List<Track>> = combine(_tracks, _selectedList, SongMemory.liked, SongMemory.recent) { all, list, liked, recent ->
+        when {
+            list == null -> all
+            list == LIKED || list == RECENT -> {
+                val byId = all.associateBy { it.id }
+                (if (list == LIKED) liked else recent).mapNotNull { byId[it] }
+            }
+            else -> all.filter { list in it.playlists }
+        }
     }.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
     fun selectList(name: String?) {
@@ -46,6 +53,7 @@ class PlayerViewModel(app: Application) : AndroidViewModel(app) {
     val hasAccess: StateFlow<Boolean> = _hasAccess.asStateFlow()
 
     init {
+        SongMemory.load()
         PlayerController.connect(app)
     }
 
@@ -54,6 +62,7 @@ class PlayerViewModel(app: Application) : AndroidViewModel(app) {
         val app = getApplication<Application>()
         _hasAccess.value = LibraryScanner.hasPermission(app)
         if (!_hasAccess.value) return
+        SongMemory.load()                                        // storage may only have become readable now
         if (_scanning.value) { rescanQueued = true; return }      // something changed while scanning: scan once more after
         _scanning.value = true
         viewModelScope.launch {
@@ -80,4 +89,16 @@ class PlayerViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun play(track: Track) = PlayerController.play(visibleTracks.value.map { it.id }, track.id)
+
+    companion object {
+        /** The two virtual lists the Songs tab can show besides All songs and the playlists. */
+        const val LIKED = "@liked"
+        const val RECENT = "@recent"
+        fun listTitle(name: String?) = when (name) {
+            null -> "All songs"
+            LIKED -> "Liked"
+            RECENT -> "Recently played"
+            else -> name
+        }
+    }
 }

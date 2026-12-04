@@ -17,6 +17,8 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.lerp
@@ -26,6 +28,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.scell.moonlight.player.SongMemory
 import com.scell.moonlight.player.Track
 import com.scell.moonlight.ui.icons.MoonIcons
 import com.scell.moonlight.ui.theme.LocalTint
@@ -40,6 +43,8 @@ fun SongSheet(
     onGoToQueue: () -> Unit,
 ) {
     val tint = LocalTint.current
+    val likedIds by SongMemory.liked.collectAsState()
+    val liked = track.id in likedIds
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = rememberModalBottomSheetState(),
@@ -59,6 +64,9 @@ fun SongSheet(
                         Text(track.artist, color = tint.muted, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                 }
+            }
+            SheetRow(if (liked) MoonIcons.HeartFilled else MoonIcons.Heart, if (liked) "Remove from Liked" else "Like") {
+                SongMemory.toggleLike(track)
             }
             SheetRow(MoonIcons.QueueAdd, "Add to Queue", onAddToQueue)
             SheetRow(MoonIcons.Queue, "Go to Queue", onGoToQueue)

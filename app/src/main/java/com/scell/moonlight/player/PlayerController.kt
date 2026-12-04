@@ -177,6 +177,7 @@ object PlayerController {
         state.durationMs = (track.durationSec * 1000).toLong()
         queue.noteStarted(id)
         publishQueue()
+        SongMemory.recordPlayed(track)
 
         val myToken = ++loadToken
         worker.execute {

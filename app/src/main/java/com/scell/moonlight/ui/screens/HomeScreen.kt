@@ -43,6 +43,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.scell.moonlight.player.MoonPhase
+import com.scell.moonlight.player.SongMemory
 import com.scell.moonlight.player.PlayerViewModel
 import com.scell.moonlight.ui.activityViewModel
 import com.scell.moonlight.ui.components.TrackCover
@@ -66,7 +67,7 @@ private fun greeting(): String = when (Calendar.getInstance().get(Calendar.HOUR_
 /**
  * The main screen: greeting, today's moon with the scan button, the two counts, quick-access tiles and the
  * constellations (playlists) shelf. Recently played and podcast channels come back with the stages that bring
- * play history and podcasts over; "Made for you" shows only All songs until Liked and Recent exist natively.
+ * podcasts over; "Made for you" holds All songs, Liked and Recently played.
  */
 @Composable
 fun HomeScreen(onOpenList: (String?) -> Unit, vm: PlayerViewModel = activityViewModel()) {
@@ -74,6 +75,11 @@ fun HomeScreen(onOpenList: (String?) -> Unit, vm: PlayerViewModel = activityView
     val tracks by vm.tracks.collectAsState()
     val scanning by vm.scanning.collectAsState()
     val moon = remember { MoonPhase.now() }
+    val likedIds by SongMemory.liked.collectAsState()
+    val recentIds by SongMemory.recent.collectAsState()
+    val byId = remember(tracks) { tracks.associateBy { it.id } }
+    val likedSongs = remember(likedIds, byId) { likedIds.mapNotNull { byId[it] } }
+    val recentSongs = remember(recentIds, byId) { recentIds.mapNotNull { byId[it] } }
 
     val lists = remember(tracks) {
         val names = tracks.flatMap { it.playlists }.distinct().sortedBy { it.lowercase() }
@@ -138,6 +144,12 @@ fun HomeScreen(onOpenList: (String?) -> Unit, vm: PlayerViewModel = activityView
         item(key = "made") {
             LazyRow(contentPadding = PaddingValues(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 item { Card(all, "Your whole sky") { onOpenList(null) } }
+                if (likedSongs.isNotEmpty()) {
+                    item { Card(HomeList(PlayerViewModel.LIKED, "Liked", likedSongs.size, likedSongs.last().id), "${likedSongs.size} ${if (likedSongs.size == 1) "song" else "songs"}") { onOpenList(PlayerViewModel.LIKED) } }
+                }
+                if (recentSongs.isNotEmpty()) {
+                    item { Card(HomeList(PlayerViewModel.RECENT, "Recently played", recentSongs.size, recentSongs.first().id), "${recentSongs.size} ${if (recentSongs.size == 1) "song" else "songs"}") { onOpenList(PlayerViewModel.RECENT) } }
+                }
             }
         }
         if (lists.isNotEmpty()) {

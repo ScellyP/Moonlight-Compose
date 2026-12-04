@@ -120,7 +120,7 @@ fun SongsScreen(onBack: () -> Unit, vm: PlayerViewModel = activityViewModel()) {
                         Spacer(Modifier.height(18.dp))
                         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                             Column(Modifier.weight(1f)) {
-                                Text(listName ?: "All songs", color = tint.text, fontSize = 24.sp, fontWeight = FontWeight.Bold)
+                                Text(PlayerViewModel.listTitle(listName), color = tint.text, fontSize = 24.sp, fontWeight = FontWeight.Bold)
                                 Text("${tracks.size} songs", color = tint.muted, fontSize = 14.sp)
                             }
                             Box(

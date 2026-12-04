@@ -148,4 +148,8 @@ object MoonIcons {
     val Refresh: ImageVector by lazy {
         build("refresh", false, "M19.5 12a7.5 7.5 0 0 1-13.1 5", "M4.5 12a7.5 7.5 0 0 1 13.1-5", "M17.8 3.5v3.7h-3.7M6.2 20.5v-3.7h3.7")
     }
+
+    private const val HEART = "M12 20.5s-7.8-4.7-9.6-9.6C1.2 7.6 3.1 4.5 6.4 4.5c2.1 0 3.7 1.1 5.6 3.1 1.9-2 3.5-3.1 5.6-3.1 3.3 0 5.2 3.1 4 6.4-1.8 4.9-9.6 9.6-9.6 9.6z"
+    val Heart: ImageVector by lazy { build("heart", false, HEART) }
+    val HeartFilled: ImageVector by lazy { build("heart-filled", true, HEART) }
 }

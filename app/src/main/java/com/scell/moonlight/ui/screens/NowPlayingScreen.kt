@@ -27,6 +27,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -50,6 +51,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.scell.moonlight.player.ArtworkLoader
 import com.scell.moonlight.player.PlayerController
+import com.scell.moonlight.player.SongMemory
 import com.scell.moonlight.player.Repeat
 import com.scell.moonlight.ui.components.SeekBar
 import com.scell.moonlight.ui.icons.MoonIcons
@@ -95,23 +97,36 @@ fun NowPlayingScreen(onBack: () -> Unit) {
         ) {
             CoverPager(Modifier.padding(top = 6.dp, bottom = 30.dp))
 
-            Text(
-                track?.title ?: "The sky is quiet",
-                color = tint.text,
-                fontSize = 22.sp,
-                fontWeight = FontWeight.Bold,
-                lineHeight = 27.sp,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            Text(
-                if (track != null) track.artist else "Pick a star below",
-                color = tint.muted,
-                fontSize = 15.sp,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.padding(top = 3.dp),
-            )
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        track?.title ?: "The sky is quiet",
+                        color = tint.text,
+                        fontSize = 22.sp,
+                        fontWeight = FontWeight.Bold,
+                        lineHeight = 27.sp,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    Text(
+                        if (track != null) track.artist else "Pick a star below",
+                        color = tint.muted,
+                        fontSize = 15.sp,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.padding(top = 3.dp),
+                    )
+                }
+                if (track != null) {
+                    val likedIds by SongMemory.liked.collectAsState()
+                    val liked = track.id in likedIds
+                    IconTap(
+                        if (liked) MoonIcons.HeartFilled else MoonIcons.Heart,
+                        if (liked) "Remove from Liked" else "Like",
+                        if (liked) tint.accent else tint.text,
+                    ) { SongMemory.toggleLike(track) }
+                }
+            }
 
             var scrubMs by remember { mutableStateOf<Long?>(null) }
             Column(Modifier.padding(top = 14.dp)) {
