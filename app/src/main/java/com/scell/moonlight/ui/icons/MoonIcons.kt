@@ -152,4 +152,13 @@ object MoonIcons {
     private const val HEART = "M12 20.5s-7.8-4.7-9.6-9.6C1.2 7.6 3.1 4.5 6.4 4.5c2.1 0 3.7 1.1 5.6 3.1 1.9-2 3.5-3.1 5.6-3.1 3.3 0 5.2 3.1 4 6.4-1.8 4.9-9.6 9.6-9.6 9.6z"
     val Heart: ImageVector by lazy { build("heart", false, HEART) }
     val HeartFilled: ImageVector by lazy { build("heart-filled", true, HEART) }
+
+    val Trash: ImageVector by lazy { build("trash", false, "M5 7h14M9.5 7V5h5v2M7 7l.8 12.2h8.4L17 7") }
+    val Pencil: ImageVector by lazy { build("pencil", false, "M4 20h4L19.2 8.8a2.1 2.1 0 0 0 0-3L18.2 4.8a2.1 2.1 0 0 0-3 0L4 16z", "m13.5 6.5 4 4") }
+    val Share: ImageVector by lazy {
+        build("share", false, "M14.8 5.5a2.7 2.7 0 1 0 5.4 0a2.7 2.7 0 1 0 -5.4 0", "M3.8 12a2.7 2.7 0 1 0 5.4 0a2.7 2.7 0 1 0 -5.4 0", "M14.8 18.5a2.7 2.7 0 1 0 5.4 0a2.7 2.7 0 1 0 -5.4 0", "m8.9 13.3 6.2 3.9M15.1 6.8 8.9 10.7")
+    }
+    val Plus: ImageVector by lazy { build("plus", false, "M12 6v12M6 12h12") }
+    val PlaylistAdd: ImageVector by lazy { build("playlist_add", false, "M4.5 7h10M4.5 12h6.5M4.5 17h6.5", "M17.5 12.5v6M14.5 15.5h6") }
+    val CircleMinus: ImageVector by lazy { build("circle_minus", false, "M2.4000000000000004 12a9.6 9.6 0 1 0 19.2 0a9.6 9.6 0 1 0 -19.2 0", "M7.6 12h8.8") }
 }

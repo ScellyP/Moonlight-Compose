@@ -159,6 +159,20 @@ object PlayerController {
         publishQueue()
     }
 
+    /** "Play on loop": plays the song (within [contextIds]) and turns repeat-one on; again turns it off. */
+    fun loopSong(id: String, contextIds: List<String>): Boolean {
+        val looping = state.currentTrack?.id == id && state.repeat == Repeat.ONE
+        if (looping) {
+            var n = 0
+            while (state.repeat != Repeat.OFF && n++ < 3) cycleRepeat()
+            return false
+        }
+        if (state.currentTrack?.id != id) play(if (id in contextIds) contextIds else listOf(id), id)
+        var n = 0
+        while (state.repeat != Repeat.ONE && n++ < 3) cycleRepeat()
+        return true
+    }
+
     /** "Add to Queue": plays right after the current song. */
     fun addNext(id: String): Boolean {
         if (!tracksById.containsKey(id)) return false
