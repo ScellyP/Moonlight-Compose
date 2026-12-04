@@ -12,6 +12,8 @@ import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
 import com.google.common.util.concurrent.MoreExecutors
 import com.scell.moonlight.PlaybackService
+import java.io.File
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.Executors
 
 /**
@@ -21,8 +23,8 @@ import java.util.concurrent.Executors
  * Like the WebView player, the service only ever holds ONE item; the queue lives here. All calls must be
  * made on the main thread.
  *
- * Not ported yet (they live in the WebView player and come back in Stage 6): crossfade, ReplayGain,
- * A-B repeat, sleep timer, resume position, play history, shuffle-round persistence.
+ * Crossfade and ReplayGain volume normalisation are here (settings in AppSettings). Not ported yet (they live in
+ * the WebView player): A-B repeat, sleep timer, resume position, shuffle-round persistence.
  */
 object PlayerController {
 
@@ -186,22 +188,112 @@ object PlayerController {
     private fun load(id: String) {
         val track = tracksById[id] ?: return
         val c = controller ?: return
-        state.currentTrack = track
-        state.positionMs = 0
-        state.durationMs = (track.durationSec * 1000).toLong()
-        queue.noteStarted(id)
-        publishQueue()
-        SongMemory.recordPlayed(track)
+        enter(track)
 
         val myToken = ++loadToken
         worker.execute {
             val art = ArtworkLoader.load(track.id)
+            val gain = computeGain(track.id)
             handler.post {
                 if (myToken != loadToken) return@post       // a newer song was picked meanwhile
                 PlaybackService.crossfade?.cancel()
                 c.setMediaItem(buildItem(track, art))
+                c.volume = gain.volume
+                PlaybackService.effects?.setBoostDb(gain.boostDb)
                 c.prepare()
                 c.play()
+            }
+        }
+    }
+
+    /** The song that is now current: screen state, queue bookkeeping, history. */
+    private fun enter(track: Track) {
+        state.currentTrack = track
+        state.positionMs = 0
+        state.durationMs = (track.durationSec * 1000).toLong()
+        xfArmedFor = null
+        queue.noteStarted(track.id)
+        publishQueue()
+        SongMemory.recordPlayed(track)
+    }
+
+    // ---- volume normalisation (ReplayGain) --------------------------------------------------------
+
+    private class Gain(val volume: Float, val boostDb: Float)
+    private val noTags = ReplayGainReader.Result(null, null, null, null)
+    private val tagCache = ConcurrentHashMap<String, ReplayGainReader.Result>()
+
+    /** What the song's own ReplayGain tags ask for under the current mode. Reads the file: call off the main thread. */
+    private fun computeGain(id: String): Gain {
+        val mode = AppSettings.gainMode
+        if (mode == "off") return Gain(1f, 0f)
+        val rg = tagCache.getOrPut(id) { (try { ReplayGainReader.read(File(id)) } catch (e: Exception) { null }) ?: noTags }
+        val t = rg.trackDb
+        val a = rg.albumDb
+        val useAlbum = if (mode == "album") a != null else t == null && a != null
+        var db = (if (useAlbum) a else t) ?: return Gain(1f, 0f)
+        var peak = if (useAlbum) rg.albumPeak else rg.trackPeak
+        if (peak == null || peak <= 0.0) peak = if (useAlbum) rg.trackPeak else rg.albumPeak
+        if (AppSettings.preventClipping && peak != null && peak > 0.0) db = minOf(db, -20.0 * Math.log10(peak))
+        db = db.coerceIn(-24.0, 12.0)
+        return Gain(if (db < 0) Math.pow(10.0, db / 20.0).toFloat() else 1f, if (db > 0) db.toFloat() else 0f)
+    }
+
+    private fun applyGain(c: MediaController, g: Gain) {
+        val xf = PlaybackService.crossfade
+        if (xf != null && xf.isActive()) xf.setInGain(g.volume) else c.volume = g.volume.coerceIn(0f, 1f)
+        PlaybackService.effects?.setBoostDb(g.boostDb)
+    }
+
+    /** The normalisation setting changed: apply it to the song playing now. */
+    fun refreshGain() {
+        val id = state.currentTrack?.id ?: return
+        worker.execute {
+            val gain = computeGain(id)
+            handler.post {
+                val c = controller ?: return@post
+                if (state.currentTrack?.id == id) applyGain(c, gain)
+            }
+        }
+    }
+
+    // ---- crossfade --------------------------------------------------------------------------------
+
+    private var xfArmedFor: String? = null
+    private var xfBusy = false
+
+    /** Called from the position ticker: when the song is within the fade window of its end, hand the next one over. */
+    private fun maybeCrossfade(c: MediaController, durationMs: Long) {
+        val secs = AppSettings.crossfadeSeconds
+        val cur = state.currentTrack ?: return
+        if (secs <= 0 || xfBusy || xfArmedFor == cur.id || !state.isPlaying || durationMs <= 0) return
+        if (queue.repeat == Repeat.ONE) return
+        val sec = minOf(secs.toDouble(), durationMs / 2000.0)
+        val remainingMs = durationMs - c.currentPosition
+        if (remainingMs <= 0 || remainingMs > ((sec + 0.5) * 1000).toLong()) return
+        val nextId = queue.peekNext() ?: return
+        val next = tracksById[nextId] ?: return
+        xfArmedFor = cur.id
+        xfBusy = true
+        val myToken = ++loadToken
+        worker.execute {
+            val art = ArtworkLoader.load(next.id)
+            val outGain = computeGain(cur.id)
+            val inGain = computeGain(next.id)
+            handler.post {
+                xfBusy = false
+                if (myToken != loadToken || state.currentTrack?.id != cur.id) return@post     // the user picked something else
+                val id = queue.advance() ?: return@post
+                val now = tracksById[id] ?: return@post
+                enter(now)
+                val item = buildItem(now, if (now.id == next.id) art else null)
+                val xf = PlaybackService.crossfade
+                PlaybackService.effects?.setBoostDb(inGain.boostDb)
+                if (xf != null) {
+                    xf.start(item, sec, outGain.volume.toDouble(), inGain.volume.toDouble())
+                } else {
+                    c.setMediaItem(item); c.volume = inGain.volume; c.prepare(); c.play()
+                }
             }
         }
     }
@@ -238,6 +330,7 @@ object PlayerController {
             state.positionMs = c.currentPosition.coerceAtLeast(0L)
             val d = c.duration
             if (d > 0) state.durationMs = d
+            maybeCrossfade(c, if (d > 0) d else state.durationMs)
             if (state.isPlaying) handler.postDelayed(this, 300)
         }
     }

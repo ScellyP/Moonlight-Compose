@@ -25,6 +25,14 @@ object AppSettings {
         private set
     var backgroundDownloads by mutableStateOf(true)
         private set
+    /** Crossfade length in seconds, 0 = off (the classic slider: 0 to 12). */
+    var crossfadeSeconds by mutableStateOf(0)
+        private set
+    /** Volume normalisation by ReplayGain tags: "off", "track" or "album". */
+    var gainMode by mutableStateOf("off")
+        private set
+    var preventClipping by mutableStateOf(true)
+        private set
 
     fun init(context: Context) {
         if (prefs != null) return
@@ -36,6 +44,9 @@ object AppSettings {
         randomComets = p.getBoolean("randomComets", true)
         coverTint = p.getBoolean("coverTint", true)
         backgroundDownloads = p.getBoolean("backgroundDownloads", true)
+        crossfadeSeconds = p.getInt("crossfadeSeconds", 0).coerceIn(0, 12)
+        gainMode = p.getString("gainMode", "off").let { if (it == "track" || it == "album") it!! else "off" }
+        preventClipping = p.getBoolean("preventClipping", true)
     }
 
     fun changeName(value: String) { userName = value.take(16); prefs?.edit()?.putString("userName", userName.trim())?.apply() }
@@ -43,6 +54,13 @@ object AppSettings {
     fun changeAnimatedSky(on: Boolean) { animatedSky = on; prefs?.edit()?.putBoolean("animatedSky", on)?.apply() }
     fun changeRandomComets(on: Boolean) { randomComets = on; prefs?.edit()?.putBoolean("randomComets", on)?.apply() }
     fun changeCoverTint(on: Boolean) { coverTint = on; prefs?.edit()?.putBoolean("coverTint", on)?.apply() }
+    fun changeCrossfade(seconds: Int) { crossfadeSeconds = seconds.coerceIn(0, 12); prefs?.edit()?.putInt("crossfadeSeconds", crossfadeSeconds)?.apply() }
+    fun changeGainMode(mode: String) {
+        gainMode = if (mode == "track" || mode == "album") mode else "off"
+        prefs?.edit()?.putString("gainMode", gainMode)?.apply()
+        PlayerController.refreshGain()
+    }
+    fun changePreventClipping(on: Boolean) { preventClipping = on; prefs?.edit()?.putBoolean("preventClipping", on)?.apply(); PlayerController.refreshGain() }
     fun changeBackgroundDownloads(context: Context, on: Boolean) {
         backgroundDownloads = on
         prefs?.edit()?.putBoolean("backgroundDownloads", on)?.apply()

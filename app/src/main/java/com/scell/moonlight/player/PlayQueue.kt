@@ -118,6 +118,14 @@ class PlayQueue(private val random: Random = Random()) {
         return current
     }
 
+    /** The song [advance] would move to (null at the end of the queue, or on repeat-one), without moving. */
+    fun peekNext(): String? {
+        if (repeat == Repeat.ONE) return null
+        order.getOrNull(index + 1)?.let { return it }
+        if (repeat != Repeat.ALL || order.isEmpty()) return null
+        return pendingRound()?.firstOrNull() ?: order.first()
+    }
+
     /** Moves to the previous song (wraps with repeat ALL) and returns the song now current. */
     fun previous(): String? {
         if (index > 0) {

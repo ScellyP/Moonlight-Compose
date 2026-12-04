@@ -18,6 +18,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
+import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
@@ -43,8 +45,8 @@ import com.scell.moonlight.ui.theme.LocalTint
  * Settings as a full page (the layout Spotui uses for its own: a centred "Settings" bar with a back arrow, then
  * accent section titles over switch and button rows), instead of the WebView page's side drawer. Re-implemented
  * here, nothing copied. Holds what the classic drawer held and exists natively so far: your name, the sky
- * effects, cover colours, background downloads and the YouTube account. Crossfade, normalisation, light theme and
- * the rest follow in later stages.
+ * effects, cover colours, crossfade, volume normalisation, background downloads and the YouTube account. Light
+ * theme and the rest follow in later stages.
  */
 @Composable
 fun SettingsScreen(onBack: () -> Unit) {
@@ -72,6 +74,29 @@ fun SettingsScreen(onBack: () -> Unit) {
             SwitchRow("Twinkling stars", "Turn off for still stars. Calmer, and a little easier on the battery.", AppSettings.animatedSky) { AppSettings.changeAnimatedSky(it) }
             SwitchRow("Random comets", "Occasional shooting stars drifting across the night sky.", AppSettings.randomComets) { AppSettings.changeRandomComets(it) }
             SwitchRow("Colours from the cover", "Tint the screens with the colours of the song that is playing.", AppSettings.coverTint) { AppSettings.changeCoverTint(it) }
+
+            SectionTitle("Playback")
+            val xf = AppSettings.crossfadeSeconds
+            Column(Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("Crossfade", color = tint.text, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                    Text(if (xf == 0) "Off" else "$xf s", color = tint.muted, fontSize = 14.sp)
+                }
+                Text("Overlap the end of a song with the start of the next. Not used on repeat one.", color = tint.muted, fontSize = 12.sp)
+                Slider(
+                    value = xf.toFloat(), onValueChange = { AppSettings.changeCrossfade(Math.round(it)) },
+                    valueRange = 0f..12f, steps = 11,
+                    colors = SliderDefaults.colors(thumbColor = tint.accent, activeTrackColor = tint.accent, inactiveTrackColor = tint.text.copy(alpha = 0.18f)),
+                )
+            }
+            Text("Volume normalisation", color = tint.text, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 8.dp))
+            Text("Levels songs using the ReplayGain tags in the files. Songs without tags are left alone.", color = tint.muted, fontSize = 12.sp)
+            ChoiceRow("Off", AppSettings.gainMode == "off") { AppSettings.changeGainMode("off") }
+            ChoiceRow("Track: every song the same loudness", AppSettings.gainMode == "track") { AppSettings.changeGainMode("track") }
+            ChoiceRow("Album: keeps an album's own dynamics", AppSettings.gainMode == "album") { AppSettings.changeGainMode("album") }
+            if (AppSettings.gainMode != "off") {
+                SwitchRow("Prevent clipping", "Never raise a song past full scale, even if its tag asks for more.", AppSettings.preventClipping) { AppSettings.changePreventClipping(it) }
+            }
 
             SectionTitle("Downloads")
             SwitchRow(
@@ -125,6 +150,18 @@ private fun SwitchRow(title: String, subtitle: String, checked: Boolean, onChang
                 uncheckedBorderColor = Color.Transparent,
             ),
         )
+    }
+}
+
+@Composable
+private fun ChoiceRow(label: String, selected: Boolean, onClick: () -> Unit) {
+    val tint = LocalTint.current
+    Row(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).clickable(role = Role.RadioButton, onClick = onClick).padding(vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(label, color = if (selected) tint.accent else tint.text, fontSize = 15.sp, fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal, modifier = Modifier.weight(1f))
+        if (selected) Icon(MoonIcons.Check, null, tint = tint.accent, modifier = Modifier.size(20.dp))
     }
 }
 
