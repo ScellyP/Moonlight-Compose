@@ -56,6 +56,7 @@ object SongMemory {
     fun isLiked(id: String) = id in _liked.value
 
     fun toggleLike(track: Track) {
+        if (YtStream.isOnline(track.id)) return
         load()
         if (!loaded) return
         val list = _liked.value
@@ -71,6 +72,7 @@ object SongMemory {
 
     /** A song started playing: newest first, one entry per song, at most 100. */
     fun recordPlayed(track: Track) {
+        if (YtStream.isOnline(track.id)) return
         load()
         if (!loaded) return
         playedAt[track.id] = System.currentTimeMillis()

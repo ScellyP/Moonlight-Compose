@@ -37,6 +37,10 @@ object PlayerController {
     private var controller: MediaController? = null
     private var connecting = false
     private var tracksById: Map<String, Track> = emptyMap()
+    private var appContext: Context? = null
+
+    /** A library song or a YouTube Music one. */
+    private fun find(id: String): Track? = tracksById[id] ?: YtStream.track(id)
     private var tracksByUri: Map<String, Track> = emptyMap()
     private var loadToken = 0
     private var lastShuffleStart = 0L
@@ -48,6 +52,7 @@ object PlayerController {
         if (controller != null || connecting) return
         connecting = true
         val app = context.applicationContext
+        appContext = app
         val token = SessionToken(app, ComponentName(app, PlaybackService::class.java))
         val future = MediaController.Builder(app, token).buildAsync()
         future.addListener({
@@ -100,6 +105,9 @@ object PlayerController {
         queue.current?.let { load(it) }
     }
 
+    /** Plays YouTube Music songs ([ids] are "yt:..." ids) straight from the network, from [startId] on. */
+    fun playOnline(ids: List<String>, startId: String) = play(ids, startId)
+
     /** The shuffle button on a song list: a fresh shuffle of [ids] that does not open with the song just played. */
     fun startShuffle(ids: List<String>) {
         val now = android.os.SystemClock.uptimeMillis()
@@ -141,7 +149,7 @@ object PlayerController {
         queue.seekIndex(index)?.let { load(it) }
     }
 
-    fun trackById(id: String): Track? = tracksById[id]
+    fun trackById(id: String): Track? = find(id)
 
     fun seekTo(ms: Long) {
         controller?.seekTo(ms)
@@ -177,7 +185,7 @@ object PlayerController {
 
     /** "Add to Queue": plays right after the current song. */
     fun addNext(id: String): Boolean {
-        if (!tracksById.containsKey(id)) return false
+        if (find(id) == null) return false
         val ok = queue.addNext(id)
         publishQueue()
         return ok
@@ -186,18 +194,24 @@ object PlayerController {
     // ---- internals --------------------------------------------------------------------------------
 
     private fun load(id: String) {
-        val track = tracksById[id] ?: return
+        val track = find(id) ?: return
         val c = controller ?: return
         enter(track)
 
         val myToken = ++loadToken
         worker.execute {
+            val link = if (YtStream.isOnline(track.id)) appContext?.let { YtStream.resolve(it, track.id) } else null
             val art = ArtworkLoader.load(track.id)
             val gain = computeGain(track.id)
             handler.post {
                 if (myToken != loadToken) return@post       // a newer song was picked meanwhile
+                if (YtStream.isOnline(track.id) && link == null) {
+                    appContext?.let { android.widget.Toast.makeText(it, "Could not stream \"${track.title}\"", android.widget.Toast.LENGTH_SHORT).show() }
+                    c.pause()
+                    return@post
+                }
                 PlaybackService.crossfade?.cancel()
-                c.setMediaItem(buildItem(track, art))
+                c.setMediaItem(buildItem(track, art, link))
                 c.volume = gain.volume
                 PlaybackService.effects?.setBoostDb(gain.boostDb)
                 c.prepare()
@@ -225,6 +239,7 @@ object PlayerController {
 
     /** What the song's own ReplayGain tags ask for under the current mode. Reads the file: call off the main thread. */
     private fun computeGain(id: String): Gain {
+        if (YtStream.isOnline(id)) return Gain(1f, 0f)
         val mode = AppSettings.gainMode
         if (mode == "off") return Gain(1f, 0f)
         val rg = tagCache.getOrPut(id) { (try { ReplayGainReader.read(File(id)) } catch (e: Exception) { null }) ?: noTags }
@@ -272,7 +287,8 @@ object PlayerController {
         val remainingMs = durationMs - c.currentPosition
         if (remainingMs <= 0 || remainingMs > ((sec + 0.5) * 1000).toLong()) return
         val nextId = queue.peekNext() ?: return
-        val next = tracksById[nextId] ?: return
+        val next = find(nextId) ?: return
+        if (YtStream.isOnline(nextId) || YtStream.isOnline(cur.id)) return     // streamed songs are not crossfaded
         xfArmedFor = cur.id
         xfBusy = true
         val myToken = ++loadToken
@@ -284,7 +300,7 @@ object PlayerController {
                 xfBusy = false
                 if (myToken != loadToken || state.currentTrack?.id != cur.id) return@post     // the user picked something else
                 val id = queue.advance() ?: return@post
-                val now = tracksById[id] ?: return@post
+                val now = find(id) ?: return@post
                 enter(now)
                 val item = buildItem(now, if (now.id == next.id) art else null)
                 val xf = PlaybackService.crossfade
@@ -298,14 +314,14 @@ object PlayerController {
         }
     }
 
-    private fun buildItem(track: Track, art: ByteArray?): MediaItem {
+    private fun buildItem(track: Track, art: ByteArray?, link: String? = null): MediaItem {
         val meta = MediaMetadata.Builder()
             .setTitle(track.title.ifBlank { null })
             .setArtist(track.artist.ifBlank { null })
             .setAlbumTitle(track.album.ifBlank { null })
         if (art != null) meta.setArtworkData(art, MediaMetadata.PICTURE_TYPE_FRONT_COVER)
         return MediaItem.Builder()
-            .setUri(track.uri)
+            .setUri(link ?: track.uri)
             .setMediaId(track.uri)
             .setMediaMetadata(meta.build())
             .build()

@@ -154,8 +154,8 @@ fun LazyListScope.ytmSearch(
             }
             if (data.tracks.isNotEmpty()) {
                 sectionTitle("ytm-songs-h", "Songs (${data.tracks.size})")
-                itemsIndexed(data.tracks, key = { i, t -> "ytm-tr-$i-" + t.videoId }) { _, t ->
-                    TrackLine(t, null, onClick = { onDownload(t) }, onDownload = { onDownload(t) })
+                itemsIndexed(data.tracks, key = { i, t -> "ytm-tr-$i-" + t.videoId }) { i, t ->
+                    TrackLine(t, null, onClick = { com.scell.moonlight.player.YtStream.play(data.tracks, i) }, onDownload = { onDownload(t) })
                 }
             }
         }

@@ -24,6 +24,7 @@ object ArtworkLoader {
     }
 
     private fun read(path: String): ByteArray? {
+        if (YtStream.isOnline(path)) return YtStream.loadCover(path)
         val r = MediaMetadataRetriever()
         return try {
             r.setDataSource(path)

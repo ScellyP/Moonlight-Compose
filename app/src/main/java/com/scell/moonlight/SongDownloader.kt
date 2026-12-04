@@ -830,6 +830,23 @@ class SongDownloader private constructor(
         }
     }
 
+    /**
+     * The direct audio link of a YouTube video, so it can be played without downloading it. Blocking (starts yt-dlp,
+     * then talks to YouTube): call off the main thread. Null when it cannot be found. Links expire after a few hours.
+     */
+    fun resolveStreamUrl(videoId: String): String? {
+        if (ensureEngine() != null) return null
+        fun ask(fallbackClients: Boolean): String? = try {
+            val request = YoutubeDLRequest("https://www.youtube.com/watch?v=$videoId")
+                .addOption("--no-playlist")
+                .addOption("-f", "bestaudio[ext=m4a]/bestaudio")
+                .addOption("--no-warnings")
+            if (fallbackClients) request.addOption("--extractor-args", FALLBACK_CLIENTS)
+            YoutubeDL.getInstance().getInfo(request).url?.takeIf { it.startsWith("http") }
+        } catch (e: Exception) { null }
+        return ask(false) ?: ask(true)
+    }
+
     private fun runStage(jobId: String, url: String) {
         if (!SongNames.isWebLink(url)) return report(jobId, "failed", "That doesn't look like a web link.")
         ensureEngine()?.let { return report(jobId, "failed", it) }
