@@ -1,0 +1,69 @@
+package com.scell.moonlight.player
+
+import android.content.Context
+import android.content.SharedPreferences
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+
+/**
+ * The on/off choices of the Settings screen (the classic "appSettings" feature). Stored in the app's own
+ * preferences; every value is Compose state, so screens react the moment a switch flips.
+ */
+object AppSettings {
+    private var prefs: SharedPreferences? = null
+
+    var userName by mutableStateOf("")
+        private set
+    var starPattern by mutableStateOf(true)
+        private set
+    var animatedSky by mutableStateOf(true)
+        private set
+    var randomComets by mutableStateOf(true)
+        private set
+    var coverTint by mutableStateOf(true)
+        private set
+    var backgroundDownloads by mutableStateOf(true)
+        private set
+
+    fun init(context: Context) {
+        if (prefs != null) return
+        val p = context.applicationContext.getSharedPreferences("moonlight_settings", Context.MODE_PRIVATE)
+        prefs = p
+        userName = p.getString("userName", "") ?: ""
+        starPattern = p.getBoolean("starPattern", true)
+        animatedSky = p.getBoolean("animatedSky", true)
+        randomComets = p.getBoolean("randomComets", true)
+        coverTint = p.getBoolean("coverTint", true)
+        backgroundDownloads = p.getBoolean("backgroundDownloads", true)
+    }
+
+    fun changeName(value: String) { userName = value.take(16); prefs?.edit()?.putString("userName", userName.trim())?.apply() }
+    fun changeStarPattern(on: Boolean) { starPattern = on; prefs?.edit()?.putBoolean("starPattern", on)?.apply() }
+    fun changeAnimatedSky(on: Boolean) { animatedSky = on; prefs?.edit()?.putBoolean("animatedSky", on)?.apply() }
+    fun changeRandomComets(on: Boolean) { randomComets = on; prefs?.edit()?.putBoolean("randomComets", on)?.apply() }
+    fun changeCoverTint(on: Boolean) { coverTint = on; prefs?.edit()?.putBoolean("coverTint", on)?.apply() }
+    fun changeBackgroundDownloads(context: Context, on: Boolean) {
+        backgroundDownloads = on
+        prefs?.edit()?.putBoolean("backgroundDownloads", on)?.apply()
+        com.scell.moonlight.SongDownloader.getInstance(context.applicationContext).setBackgroundDownloadsEnabled(on)
+    }
+}
+
+/** The YouTube sign-in used by downloads and online search; the activity binds the real actions. */
+object YtAccount {
+    var status by mutableStateOf("signed-out")
+        private set
+    private var starter: (() -> Unit)? = null
+    private var leaver: (() -> Boolean)? = null
+
+    fun bind(signedIn: String, start: () -> Unit, signOut: () -> Boolean) {
+        status = signedIn; starter = start; leaver = signOut
+    }
+    fun unbind() { starter = null; leaver = null }
+    fun changed(newStatus: String) { status = newStatus }
+
+    val isSignedIn: Boolean get() = status == "signed-in"
+    fun start() { starter?.invoke() }
+    fun signOut() { if (leaver?.invoke() == true) status = "signed-out" }
+}

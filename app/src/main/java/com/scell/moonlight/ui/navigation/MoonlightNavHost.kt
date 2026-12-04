@@ -19,6 +19,7 @@ import com.scell.moonlight.ui.screens.HomeScreen
 import com.scell.moonlight.ui.screens.NowPlayingScreen
 import com.scell.moonlight.ui.screens.PlaceholderScreen
 import com.scell.moonlight.ui.screens.SearchScreen
+import com.scell.moonlight.ui.screens.SettingsScreen
 import com.scell.moonlight.ui.screens.SongsScreen
 
 @Composable
@@ -34,10 +35,13 @@ fun MoonlightNavHost(navController: NavHostController, modifier: Modifier = Modi
     ) {
         composable(Routes.Home.route) {
             val vm = activityViewModel()
-            HomeScreen(onOpenList = { name ->
-                vm.selectList(name)
-                navController.navigateToTab(Routes.Songs)
-            })
+            HomeScreen(
+                onOpenList = { name ->
+                    vm.selectList(name)
+                    navController.navigateToTab(Routes.Songs)
+                },
+                onOpenSettings = { navController.navigate(Routes.Settings.route) { launchSingleTop = true } },
+            )
         }
         composable(Routes.Songs.route) { SongsScreen(onBack = { navController.navigateToTab(Routes.Home) }) }
         composable(Routes.Search.route) {
@@ -49,6 +53,7 @@ fun MoonlightNavHost(navController: NavHostController, modifier: Modifier = Modi
         }
         composable(Routes.NowPlaying.route) { NowPlayingScreen(onBack = { navController.navigateToTab(Routes.Songs) }) }
         composable(Routes.Download.route) { DownloadScreen() }
+        composable(Routes.Settings.route) { SettingsScreen(onBack = { navController.popBackStack() }) }
     }
 }
 

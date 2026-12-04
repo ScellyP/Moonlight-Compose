@@ -1,0 +1,157 @@
+package com.scell.moonlight.ui.screens
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.scell.moonlight.player.AppSettings
+import com.scell.moonlight.player.YtAccount
+import com.scell.moonlight.ui.icons.MoonIcons
+import com.scell.moonlight.ui.theme.LocalTint
+
+/**
+ * Settings as a full page (the layout Spotui uses for its own: a centred "Settings" bar with a back arrow, then
+ * accent section titles over switch and button rows), instead of the WebView page's side drawer. Re-implemented
+ * here, nothing copied. Holds what the classic drawer held and exists natively so far: your name, the sky
+ * effects, cover colours, background downloads and the YouTube account. Crossfade, normalisation, light theme and
+ * the rest follow in later stages.
+ */
+@Composable
+fun SettingsScreen(onBack: () -> Unit) {
+    val tint = LocalTint.current
+    val context = LocalContext.current
+
+    Column(Modifier.fillMaxSize().statusBarsPadding()) {
+        Box(Modifier.fillMaxWidth().height(56.dp)) {
+            Box(
+                Modifier.align(Alignment.CenterStart).padding(start = 4.dp).size(48.dp).clickable(role = Role.Button, onClick = onBack),
+                contentAlignment = Alignment.Center,
+            ) { Icon(MoonIcons.ChevLeft, "Back", tint = tint.text, modifier = Modifier.size(26.dp)) }
+            Text(
+                "Settings", color = tint.text, fontSize = 20.sp, fontWeight = FontWeight.Bold,
+                modifier = Modifier.align(Alignment.Center),
+            )
+        }
+        Column(
+            Modifier.fillMaxSize().verticalScroll(rememberScrollState()).navigationBarsPadding()
+                .padding(horizontal = 16.dp, vertical = 8.dp),
+        ) {
+            SectionTitle("Appearance")
+            NameRow()
+            SwitchRow("Star pattern", "Random starfield pattern in the background.", AppSettings.starPattern) { AppSettings.changeStarPattern(it) }
+            SwitchRow("Twinkling stars", "Turn off for still stars. Calmer, and a little easier on the battery.", AppSettings.animatedSky) { AppSettings.changeAnimatedSky(it) }
+            SwitchRow("Random comets", "Occasional shooting stars drifting across the night sky.", AppSettings.randomComets) { AppSettings.changeRandomComets(it) }
+            SwitchRow("Colours from the cover", "Tint the screens with the colours of the song that is playing.", AppSettings.coverTint) { AppSettings.changeCoverTint(it) }
+
+            SectionTitle("Downloads")
+            SwitchRow(
+                "Background downloads",
+                "Keep downloading when you switch to another app. Android will ask for notification permission the first time.",
+                AppSettings.backgroundDownloads,
+            ) { AppSettings.changeBackgroundDownloads(context, it) }
+
+            SectionTitle("YouTube")
+            val signedIn = YtAccount.isSignedIn
+            Text(
+                if (signedIn) "Signed in" else "Not signed in",
+                color = tint.text, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 8.dp),
+            )
+            Text(
+                "Sign in once if YouTube says “Sign in to confirm you’re not a bot”. The login stays on this phone.",
+                color = tint.muted, fontSize = 12.sp,
+            )
+            TextButton(if (signedIn) "Sign in again" else "Sign in to YouTube", tint.accent) { YtAccount.start() }
+            if (signedIn) TextButton("Sign out", Color(0xFFE57373)) { YtAccount.signOut() }
+
+            SectionTitle("About")
+            val version = remember(context) {
+                try { context.packageManager.getPackageInfo(context.packageName, 0).versionName ?: "" } catch (e: Exception) { "" }
+            }
+            Text("Moonlight Compose", color = tint.text, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 8.dp))
+            if (version.isNotEmpty()) Text("Version $version", color = tint.muted, fontSize = 12.sp)
+            Spacer(Modifier.height(120.dp))
+        }
+    }
+}
+
+@Composable
+private fun SectionTitle(text: String) {
+    Text(text, color = LocalTint.current.accent, fontSize = 13.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 18.dp, bottom = 4.dp))
+}
+
+@Composable
+private fun SwitchRow(title: String, subtitle: String, checked: Boolean, onChange: (Boolean) -> Unit) {
+    val tint = LocalTint.current
+    Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f).padding(end = 12.dp)) {
+            Text(title, color = tint.text, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+            Text(subtitle, color = tint.muted, fontSize = 12.sp)
+        }
+        Switch(
+            checked = checked, onCheckedChange = onChange,
+            colors = SwitchDefaults.colors(
+                checkedThumbColor = Color.White, checkedTrackColor = tint.accent,
+                uncheckedThumbColor = tint.muted, uncheckedTrackColor = tint.text.copy(alpha = 0.18f),
+                uncheckedBorderColor = Color.Transparent,
+            ),
+        )
+    }
+}
+
+@Composable
+private fun NameRow() {
+    val tint = LocalTint.current
+    Column(Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
+        Text("Your name", color = tint.text, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+        Text("Shown in the Home greeting.", color = tint.muted, fontSize = 12.sp)
+        BasicTextField(
+            value = AppSettings.userName, onValueChange = { AppSettings.changeName(it) }, singleLine = true,
+            textStyle = TextStyle(color = tint.text, fontSize = 16.sp),
+            cursorBrush = SolidColor(tint.accent),
+            modifier = Modifier.fillMaxWidth().padding(top = 8.dp).clip(RoundedCornerShape(10.dp))
+                .background(tint.text.copy(alpha = 0.10f)).padding(horizontal = 12.dp, vertical = 12.dp),
+            decorationBox = { inner ->
+                if (AppSettings.userName.isEmpty()) Text("Name", color = tint.muted, fontSize = 16.sp)
+                inner()
+            },
+        )
+    }
+}
+
+@Composable
+private fun TextButton(label: String, color: Color, onClick: () -> Unit) {
+    Text(
+        label, color = color, fontSize = 15.sp, fontWeight = FontWeight.SemiBold,
+        modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).clickable(role = Role.Button, onClick = onClick).padding(vertical = 12.dp),
+    )
+}

@@ -14,6 +14,9 @@ sealed class Routes(val route: String, val label: String, val icon: ImageVector)
     data object NowPlaying : Routes("now_playing", "Now playing", MoonIcons.Headphones)
     data object Download : Routes("download", "Download", MoonIcons.Download)
 
+    /** Not a tab: opened from the gear on Home. */
+    data object Settings : Routes("settings", "Settings", MoonIcons.Settings)
+
     companion object {
         // A getter, not a stored value: the objects above extend Routes, so initialising Routes.Home runs this
         // companion first, and a stored list would capture Home/Songs/... while they are still null.

@@ -161,4 +161,6 @@ object MoonIcons {
     val Plus: ImageVector by lazy { build("plus", false, "M12 6v12M6 12h12") }
     val PlaylistAdd: ImageVector by lazy { build("playlist_add", false, "M4.5 7h10M4.5 12h6.5M4.5 17h6.5", "M17.5 12.5v6M14.5 15.5h6") }
     val CircleMinus: ImageVector by lazy { build("circle_minus", false, "M2.4000000000000004 12a9.6 9.6 0 1 0 19.2 0a9.6 9.6 0 1 0 -19.2 0", "M7.6 12h8.8") }
+    val Settings: ImageVector by lazy { build("settings", false, "M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z", "M9 12a3 3 0 1 0 6 0a3 3 0 1 0 -6 0") }
+    val Check: ImageVector by lazy { build("check", false, "m5 12.5 4.5 4.5L19 7.5") }
 }

@@ -47,6 +47,9 @@ import com.scell.moonlight.ui.theme.MoonlightTheme
 class ComposeActivity : ComponentActivity() {
     private val playerVm: PlayerViewModel by viewModels()
 
+    // "Sign in to YouTube" for downloads and online search that YouTube blocks with its bot check (YouTubeSignIn.kt).
+    private val youTubeSignIn = com.scell.moonlight.YouTubeSignIn(this) { status, _ -> com.scell.moonlight.player.YtAccount.changed(status) }
+
     override fun onStart() {
         super.onStart()
         PlayerController.attachMediaButtons()   // notification / lock-screen Next and Previous drive our queue
@@ -83,12 +86,14 @@ class ComposeActivity : ComponentActivity() {
                 }
             },
         )
+        downloader.setBackgroundDownloadsEnabled(com.scell.moonlight.player.AppSettings.backgroundDownloads)
         downloader.consumeSyncStateJson()      // marks the screen ready: answers are delivered live from now on
         downloader.warmUp()
         downloaderAttached = true
     }
 
     override fun onDestroy() {
+        com.scell.moonlight.player.YtAccount.unbind()
         if (downloaderAttached) {
             val downloader = com.scell.moonlight.SongDownloader.getInstance(applicationContext)
             if (downloader.shouldKeepAliveOnDestroy()) downloader.detach()
@@ -123,10 +128,12 @@ class ComposeActivity : ComponentActivity() {
         )
         super.onCreate(savedInstanceState)
         if (android.os.Build.VERSION.SDK_INT >= 29) window.isNavigationBarContrastEnforced = false
+        com.scell.moonlight.player.AppSettings.init(this)
+        com.scell.moonlight.player.YtAccount.bind(youTubeSignIn.status(), { youTubeSignIn.start() }, { youTubeSignIn.signOut() })
         attachDownloader()
 
         setContent {
-            val tint = rememberTint(PlayerController.state.currentTrack?.id)
+            val tint = rememberTint(if (com.scell.moonlight.player.AppSettings.coverTint) PlayerController.state.currentTrack?.id else null)
             MoonlightTheme(tint) {
                 val navController = rememberNavController()
                 val density = LocalDensity.current

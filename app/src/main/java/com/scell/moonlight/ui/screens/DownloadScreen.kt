@@ -232,7 +232,7 @@ private fun Stage(playlists: List<String>, vm: PlayerViewModel) {
                     StepTitle("Download failed")
                     Text(item.error, color = tint.accent, fontSize = 14.sp, textAlign = TextAlign.Center)
                     if (Regex("not a bot|sign in to confirm", RegexOption.IGNORE_CASE).containsMatchIn(item.error)) {
-                        Pill("Open classic app to sign in", primary = false) { context.startActivity(Intent(context, MainActivity::class.java)) }
+                        Pill("Sign in to YouTube", primary = false) { com.scell.moonlight.player.YtAccount.start() }
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         Pill("Retry", primary = true) { w.retryDownload() }

@@ -15,13 +15,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import com.scell.moonlight.player.AppSettings
 import kotlin.random.Random
-
-/** Switches for the sky effects; the Settings drawer (Stage 6) will flip these. */
-object SkyEffects {
-    @Volatile var stars = true
-    @Volatile var comets = true
-}
 
 private class Star(val x: Float, val y: Float, val r: Float, val base: Float, val phase: Float)
 
@@ -31,8 +26,12 @@ private class Star(val x: Float, val y: Float, val r: Float, val base: Float, va
  */
 @Composable
 fun Starfield(modifier: Modifier = Modifier, tint: Color = Color(0xFFDDE6FF)) {
-    if (!SkyEffects.stars && !SkyEffects.comets) return
-    val stars = remember { List(70) { Star(Random.nextFloat(), Random.nextFloat(), 0.6f + Random.nextFloat() * 1.1f, 0.15f + Random.nextFloat() * 0.35f, Random.nextFloat()) } }
+    // Star pattern on: a fresh random pattern each launch. Off: the same fixed pattern every time.
+    val randomPattern = AppSettings.starPattern
+    val stars = remember(randomPattern) {
+        val rnd = if (randomPattern) Random(System.nanoTime()) else Random(7)
+        List(70) { Star(rnd.nextFloat(), rnd.nextFloat(), 0.6f + rnd.nextFloat() * 1.1f, 0.15f + rnd.nextFloat() * 0.35f, rnd.nextFloat()) }
+    }
     val comet = remember { floatArrayOf(Random.nextFloat() * 0.5f + 0.1f, Random.nextFloat() * 0.35f) }
     val infinite = rememberInfiniteTransition(label = "sky")
     val twinkle by infinite.animateFloat(0f, 1f, infiniteRepeatable(tween(5200, easing = LinearEasing), RepeatMode.Restart), label = "twinkle")
@@ -41,14 +40,16 @@ fun Starfield(modifier: Modifier = Modifier, tint: Color = Color(0xFFDDE6FF)) {
     Canvas(modifier.fillMaxSize().graphicsLayer()) {
         val w = size.width
         val h = size.height
-        if (SkyEffects.stars) {
+        run {
+            val t = if (AppSettings.animatedSky) twinkle else 0f      // still stars: the animation is never read, so nothing redraws
             for (s in stars) {
-                val a = s.base * (0.55f + 0.45f * kotlin.math.sin(((twinkle + s.phase) * 2 * Math.PI).toFloat()))
+                val a = s.base * (0.55f + 0.45f * kotlin.math.sin(((t + s.phase) * 2 * Math.PI).toFloat()))
                 drawCircle(tint.copy(alpha = a.coerceIn(0f, 1f)), s.r * density, Offset(s.x * w, s.y * h * 0.8f))
             }
         }
-        if (SkyEffects.comets && cometT < 0.055f) {
-            val p = cometT / 0.055f
+        val ct = if (AppSettings.randomComets) cometT else 1f
+        if (ct < 0.055f) {
+            val p = ct / 0.055f
             val hx = (comet[0] + p * 0.35f) * w
             val hy = (comet[1] + p * 0.2f) * h
             val fade = kotlin.math.sin(p * Math.PI).toFloat()

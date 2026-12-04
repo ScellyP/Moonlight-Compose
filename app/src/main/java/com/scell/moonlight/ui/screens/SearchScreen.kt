@@ -151,7 +151,7 @@ fun SearchScreen(onOpenList: (String?) -> Unit, vm: PlayerViewModel = activityVi
         val ok = Ytm.download(context, list, folder)
         Toast.makeText(context, if (ok) "Downloading" else "Could not start download", Toast.LENGTH_SHORT).show()
     }
-    val openClassic = { context.startActivity(Intent(context, MainActivity::class.java)) }
+    val openClassic = { com.scell.moonlight.player.YtAccount.start() }
 
     fun rememberQuery(text: String) {
         recent = SongSearch.addRecent(recent, text)

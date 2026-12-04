@@ -258,6 +258,34 @@ class PlaybackService : MediaSessionService() {
         super.onCreate()
 
         setMediaNotificationProvider(AlwaysOngoingMediaNotificationProvider(this))
+        // Android 12+ refuses to start a foreground service while the app is in the background (a song that starts or
+        // resumes with the screen off). Media3 reports it here instead of crashing; tell the user how to bring it back.
+        setListener(object : Listener {
+            override fun onForegroundServiceStartNotAllowedException() {
+                try {
+                    val nm = androidx.core.app.NotificationManagerCompat.from(this@PlaybackService)
+                    if (!nm.areNotificationsEnabled()) return
+                    if (android.os.Build.VERSION.SDK_INT >= 26) {
+                        nm.createNotificationChannel(
+                            androidx.core.app.NotificationChannelCompat.Builder("moonlight_resume", androidx.core.app.NotificationManagerCompat.IMPORTANCE_DEFAULT)
+                                .setName("Playback paused").build()
+                        )
+                    }
+                    val open = android.app.PendingIntent.getActivity(
+                        this@PlaybackService, 0,
+                        packageManager.getLaunchIntentForPackage(packageName),
+                        android.app.PendingIntent.FLAG_IMMUTABLE or android.app.PendingIntent.FLAG_UPDATE_CURRENT,
+                    )
+                    val n = androidx.core.app.NotificationCompat.Builder(this@PlaybackService, "moonlight_resume")
+                        .setSmallIcon(R.drawable.ic_stat_music)
+                        .setContentTitle("Playback paused")
+                        .setContentText("Tap to open Moonlight and keep playing")
+                        .setContentIntent(open).setAutoCancel(true).build()
+                    @Suppress("MissingPermission")
+                    nm.notify(4711, n)
+                } catch (e: Exception) { /* nothing more can be done from here */ }
+            }
+        })
 
         // USAGE_MEDIA + CONTENT_TYPE_MUSIC tells the platform (and
         // other apps) this is music-like playback for audio

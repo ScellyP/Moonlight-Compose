@@ -42,6 +42,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.scell.moonlight.player.AppSettings
 import com.scell.moonlight.player.MoonPhase
 import com.scell.moonlight.player.SongMemory
 import com.scell.moonlight.player.PlayerViewModel
@@ -70,7 +71,7 @@ private fun greeting(): String = when (Calendar.getInstance().get(Calendar.HOUR_
  * podcasts over; "Made for you" holds All songs, Liked and Recently played.
  */
 @Composable
-fun HomeScreen(onOpenList: (String?) -> Unit, vm: PlayerViewModel = activityViewModel()) {
+fun HomeScreen(onOpenList: (String?) -> Unit, onOpenSettings: () -> Unit, vm: PlayerViewModel = activityViewModel()) {
     val tint = LocalTint.current
     val tracks by vm.tracks.collectAsState()
     val scanning by vm.scanning.collectAsState()
@@ -96,10 +97,16 @@ fun HomeScreen(onOpenList: (String?) -> Unit, vm: PlayerViewModel = activityView
         contentPadding = PaddingValues(bottom = LocalBottomChromeHeight.current + 8.dp),
     ) {
         item(key = "greeting") {
-            Text(
-                greeting(), color = tint.text, fontSize = 25.sp, fontWeight = FontWeight.Bold,
-                modifier = Modifier.padding(start = 28.dp, end = 20.dp, top = 20.dp, bottom = 8.dp),
-            )
+            Row(Modifier.fillMaxWidth().padding(start = 28.dp, end = 8.dp, top = 12.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    greeting() + if (AppSettings.userName.isNotBlank()) "! ${AppSettings.userName.trim()}" else "",
+                    color = tint.text, fontSize = 25.sp, fontWeight = FontWeight.Bold,
+                    maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f),
+                )
+                Box(Modifier.size(48.dp).clickable(role = Role.Button, onClick = onOpenSettings), contentAlignment = Alignment.Center) {
+                    Icon(MoonIcons.Settings, "Settings", tint = tint.text, modifier = Modifier.size(24.dp))
+                }
+            }
         }
         item(key = "hero") {
             Column(Modifier.padding(start = 20.dp, end = 20.dp, top = 4.dp, bottom = 16.dp)) {

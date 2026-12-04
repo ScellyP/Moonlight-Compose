@@ -121,8 +121,8 @@ fun LazyListScope.ytmSearch(
         YtmState.Loading -> statusNote("ytm-loading", "Searching YouTube Music…", "Looking for “$term” online.")
         is YtmState.Expired -> failure(
             "YouTube Sign-In Required",
-            state.message + " Sign-in lives in the classic app's Settings until the native settings arrive.",
-            "Open classic app", onOpenClassic,
+            state.message,
+            "Sign in to YouTube", onOpenClassic,
         )
         is YtmState.Failed -> failure("Search Failed", state.message, "Retry", onRetry)
         is YtmState.Ready -> {
@@ -199,7 +199,7 @@ fun LazyListScope.ytmArtist(
     val expired = b.expired
     val error = b.error
     when {
-        expired != null -> failure("YouTube Sign-In Required", expired, "Open classic app", onOpenClassic)
+        expired != null -> failure("YouTube Sign-In Required", expired, "Sign in to YouTube", onOpenClassic)
         error != null -> failure("Search Failed", error, "Retry") { b.retry() }
         b.loading -> statusNote("ytm-loading", if (album != null) "Loading album…" else "Loading tracks…",
             "Fetching catalog for ${album?.title ?: b.artist.name}.")
