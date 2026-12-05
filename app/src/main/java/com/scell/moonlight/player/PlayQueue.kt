@@ -92,15 +92,6 @@ class PlayQueue(private val random: Random = Random()) {
         if (shuffle) played.add(id)
     }
 
-    /** The song that follows, honouring repeat; null at the end. Has no side effects. */
-    fun peekNext(): String? {
-        if (repeat == Repeat.ONE) return current
-        val next = index + 1
-        if (next < order.size) return order[next]
-        if (repeat != Repeat.ALL || order.isEmpty()) return null
-        return pendingRound()?.firstOrNull() ?: order.firstOrNull()
-    }
-
     /**
      * Moves to the next song and returns it (null at the end of the queue with repeat off).
      * [ignoreRepeatOne]: a tap on Next moves on even when "repeat one" is set; only a song that ended repeats.
