@@ -219,9 +219,7 @@ fun SongsScreen(onBack: () -> Unit, vm: PlayerViewModel = activityViewModel()) {
     androidx.compose.runtime.SideEffect {
         com.scell.moonlight.ui.components.SelectionHost.active = if (picked.isEmpty()) null else com.scell.moonlight.ui.components.SelectionActions(
             count = picked.size,
-            inPlaylist = listName != null && !PlayerViewModel.isVirtual(listName),
             onAddToPlaylist = { pickSheet = "add" },
-            onMove = { pickSheet = "move" },
             onQueue = {
                 val ids = selectedTracks.map { it.id }
                 ids.asReversed().forEach { PlayerController.addNext(it) }       // keeps their order after the playing song
@@ -235,12 +233,12 @@ fun SongsScreen(onBack: () -> Unit, vm: PlayerViewModel = activityViewModel()) {
     androidx.compose.runtime.DisposableEffect(Unit) { onDispose { com.scell.moonlight.ui.components.SelectionHost.active = null } }
     }
 
-    pickSheet?.let { mode ->
-        val moving = mode == "move"
+    pickSheet?.let {
         com.scell.moonlight.ui.components.PlaylistPickSheet(
-            title = if (moving) "Move ${picked.size} songs to" else "Add ${picked.size} songs to",
+            title = if (picked.size == 1) "Add 1 song to a playlist" else "Add ${picked.size} songs to a playlist",
+            removeFrom = listName?.takeIf { !PlayerViewModel.isVirtual(it) },
             names = remember(allTracks) { allTracks.flatMap { it.playlists }.distinctBy { it.lowercase() }.sortedBy { it.lowercase() } },
-            onPick = { name ->
+            onPick = { name, moving ->
                 pickSheet = null
                 val from = listName
                 bulk(if (moving) "Moved to $name" else "Added to $name", "Some songs could not be changed") { t ->

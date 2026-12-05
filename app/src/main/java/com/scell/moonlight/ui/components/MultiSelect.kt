@@ -35,15 +35,14 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.scell.moonlight.player.PlayerViewModel
 import com.scell.moonlight.ui.icons.MoonIcons
 import com.scell.moonlight.ui.theme.LocalTint
 
 /** What the selection bar shows and does; set by the song list, drawn by the bottom bar in place of the mini player. */
 class SelectionActions(
     val count: Int,
-    val inPlaylist: Boolean,
     val onAddToPlaylist: () -> Unit,
-    val onMove: () -> Unit,
     val onQueue: () -> Unit,
     val onDelete: () -> Unit,
     val onClose: () -> Unit,
@@ -74,7 +73,6 @@ fun SelectionBar(a: SelectionActions, modifier: Modifier = Modifier) {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             val neutral = tint.text.copy(alpha = 0.10f)
             Pill("Playlist", neutral, tint.text, a.onAddToPlaylist, Modifier.weight(1f))
-            if (a.inPlaylist) Pill("Move", neutral, tint.text, a.onMove, Modifier.weight(1f))
             Pill("Queue", neutral, tint.text, a.onQueue, Modifier.weight(1f))
             Pill("Delete", Color(0xFFE57373).copy(alpha = 0.16f), Color(0xFFE57373), a.onDelete, Modifier.weight(1f))
         }
@@ -97,11 +95,13 @@ private fun Pill(label: String, bg: Color, fg: Color, onClick: () -> Unit, modif
 fun PlaylistPickSheet(
     title: String,
     names: List<String>,
-    onPick: (String) -> Unit,
+    removeFrom: String?,
+    onPick: (name: String, removeFromCurrent: Boolean) -> Unit,
     onDismiss: () -> Unit,
 ) {
     val tint = LocalTint.current
     var newName by remember { mutableStateOf("") }
+    var move by remember { mutableStateOf(false) }
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
@@ -110,6 +110,13 @@ fun PlaylistPickSheet(
     ) {
         Column(Modifier.navigationBarsPadding().padding(bottom = 12.dp).verticalScroll(rememberScrollState())) {
             Text(title, color = tint.text, fontSize = 18.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp))
+            if (removeFrom != null) Row(
+                Modifier.fillMaxWidth().clickable(role = Role.Switch) { move = !move }.padding(horizontal = 20.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text("Also take them out of ${PlayerViewModel.listTitle(removeFrom)}", color = tint.text, fontSize = 15.sp, modifier = Modifier.weight(1f))
+                androidx.compose.material3.Switch(checked = move, onCheckedChange = { move = it })
+            }
             Row(
                 Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 6.dp).height(44.dp)
                     .background(tint.text.copy(alpha = 0.08f), RoundedCornerShape(6.dp)).padding(horizontal = 12.dp),
@@ -126,12 +133,12 @@ fun PlaylistPickSheet(
                 }
                 if (newName.isNotBlank()) Text(
                     "Create", color = tint.accent, fontSize = 14.sp, fontWeight = FontWeight.Bold,
-                    modifier = Modifier.clickable(role = Role.Button) { onPick(newName.trim()) }.padding(start = 12.dp),
+                    modifier = Modifier.clickable(role = Role.Button) { onPick(newName.trim(), move) }.padding(start = 12.dp),
                 )
             }
             names.forEach { n ->
                 Row(
-                    Modifier.fillMaxWidth().height(52.dp).clickable(role = Role.Button) { onPick(n) }.padding(horizontal = 20.dp),
+                    Modifier.fillMaxWidth().height(52.dp).clickable(role = Role.Button) { onPick(n, move) }.padding(horizontal = 20.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) { Text(n, color = tint.text, fontSize = 16.sp, maxLines = 1, overflow = TextOverflow.Ellipsis) }
             }
