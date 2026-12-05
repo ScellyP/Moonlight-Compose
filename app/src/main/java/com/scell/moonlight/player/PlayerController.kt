@@ -39,6 +39,10 @@ object PlayerController {
     private var connecting = false
     private var tracksById: Map<String, Track> = emptyMap()
     private var appContext: Context? = null
+    /** The volume ReplayGain asks for; the sleep timer's fade-out scales it. */
+    private var gainVolume = 1f
+    private var resumeFor: Pair<String, Long>? = null
+    private var saveTick = 0
 
     /** A library song or a YouTube Music one. */
     private fun find(id: String): Track? = tracksById[id] ?: YtStream.track(id)
@@ -82,6 +86,7 @@ object PlayerController {
         tracksById = tracks.associateBy { it.id }
         tracksByUri = tracks.associateBy { it.uri }
         syncFromService()
+        restoreResume()
     }
 
     /** A song that is already playing (started from the WebView UI, or before the app was closed). */
@@ -213,7 +218,9 @@ object PlayerController {
                 }
                 PlaybackService.crossfade?.cancel()
                 c.setMediaItem(buildItem(track, art, link))
-                c.volume = gain.volume
+                gainVolume = gain.volume.coerceIn(0f, 1f)
+                c.volume = gainVolume
+                resumeFor?.let { (rid, ms) -> if (rid == track.id && ms > 0) c.seekTo(ms); resumeFor = null }
                 PlaybackService.effects?.setBoostDb(gain.boostDb)
                 c.prepare()
                 c.play()
@@ -233,8 +240,11 @@ object PlayerController {
         state.positionMs = 0
         state.durationMs = (track.durationSec * 1000).toLong()
         xfArmedFor = null
+        state.loopStartMs = null
+        state.loopEndMs = null
         queue.noteStarted(track.id)
         publishQueue()
+        saveResume()
         SongMemory.recordPlayed(track)
         YtSync.played(track)
     }
@@ -264,7 +274,8 @@ object PlayerController {
 
     private fun applyGain(c: MediaController, g: Gain) {
         val xf = PlaybackService.crossfade
-        if (xf != null && xf.isActive()) xf.setInGain(g.volume) else c.volume = g.volume.coerceIn(0f, 1f)
+        gainVolume = g.volume.coerceIn(0f, 1f)
+        if (xf != null && xf.isActive()) xf.setInGain(g.volume) else c.volume = gainVolume
         PlaybackService.effects?.setBoostDb(g.boostDb)
     }
 
@@ -290,8 +301,9 @@ object PlayerController {
         val secs = AppSettings.crossfadeSeconds
         val cur = state.currentTrack ?: return
         if (secs <= 0 || xfBusy || xfArmedFor == cur.id || !state.isPlaying || durationMs <= 0) return
-        if (queue.repeat == Repeat.ONE) return
+        if (queue.repeat == Repeat.ONE || SleepTimer.minutes == SleepTimer.END_OF_TRACK || state.loopEndMs != null) return
         val sec = minOf(secs.toDouble(), durationMs / 2000.0)
+        SleepTimer.remainingMs()?.let { if (it < ((sec + 20) * 1000).toLong()) return }     // the timer is about to fade the music out
         val remainingMs = durationMs - c.currentPosition
         if (remainingMs <= 0 || remainingMs > ((sec + 0.5) * 1000).toLong()) return
         val nextId = queue.peekNext() ?: return
@@ -316,7 +328,8 @@ object PlayerController {
                 if (xf != null) {
                     xf.start(item, sec, outGain.volume.toDouble(), inGain.volume.toDouble())
                 } else {
-                    c.setMediaItem(item); c.volume = inGain.volume; c.prepare(); c.play()
+                    gainVolume = inGain.volume.coerceIn(0f, 1f)
+                    c.setMediaItem(item); c.volume = gainVolume; c.prepare(); c.play()
                 }
             }
         }
@@ -344,6 +357,7 @@ object PlayerController {
     }
 
     private fun onEnded() {
+        if (SleepTimer.minutes == SleepTimer.END_OF_TRACK) { SleepTimer.clear(); return }     // sleep timer: this was that song
         val id = queue.advance() ?: return       // end of queue with repeat off: stay stopped
         load(id)
     }
@@ -354,9 +368,70 @@ object PlayerController {
             state.positionMs = c.currentPosition.coerceAtLeast(0L)
             val d = c.duration
             if (d > 0) state.durationMs = d
+            applySleepTimer(c)
+            applyLoop(c)
             maybeCrossfade(c, if (d > 0) d else state.durationMs)
+            if (++saveTick >= 16) { saveTick = 0; saveResume() }
             if (state.isPlaying) handler.postDelayed(this, 300)
         }
+    }
+
+    /** The minute modes: fade the volume out over the last 20 s, then pause. */
+    private fun applySleepTimer(c: MediaController) {
+        val left = SleepTimer.remainingMs() ?: return
+        if (left <= 0) {
+            PlaybackService.crossfade?.cancel()
+            c.volume = gainVolume          // back to normal for the next time
+            c.pause()
+            SleepTimer.clear()
+        } else if (left <= SleepTimer.FADE_MS && PlaybackService.crossfade?.isActive() != true) {
+            c.volume = gainVolume * (left.toFloat() / SleepTimer.FADE_MS)
+        }
+    }
+
+    // ---- A-B repeat -------------------------------------------------------------------------------
+
+    /** The "A-B repeat" row: first tap sets A, second sets B (the loop starts), third clears it. */
+    fun cycleLoop() {
+        val pos = (controller?.currentPosition ?: state.positionMs).coerceAtLeast(0L)
+        when {
+            state.loopStartMs == null -> state.loopStartMs = pos
+            state.loopEndMs == null -> if (pos > state.loopStartMs!! + 500) state.loopEndMs = pos
+            else -> { state.loopStartMs = null; state.loopEndMs = null }
+        }
+    }
+
+    private fun applyLoop(c: MediaController) {
+        val a = state.loopStartMs ?: return
+        val b = state.loopEndMs ?: return
+        if (c.currentPosition >= b) { c.seekTo(a); state.positionMs = a }
+    }
+
+    // ---- resume position --------------------------------------------------------------------------
+
+    private fun resumePrefs() = appContext?.getSharedPreferences("moonlight_resume", Context.MODE_PRIVATE)
+
+    /** Remembers the song and the place in it, so the app can pick up there after a restart. */
+    private fun saveResume() {
+        val t = state.currentTrack ?: return
+        if (YtStream.isOnline(t.id)) return
+        resumePrefs()?.edit()?.putString("id", t.id)?.putLong("ms", state.positionMs)?.apply()
+    }
+
+    /** After a restart: shows the last song, paused, at the place it stopped; play carries on from there. */
+    private fun restoreResume() {
+        if (state.currentTrack != null) return
+        val p = resumePrefs() ?: return
+        val id = p.getString("id", null) ?: return
+        val track = tracksById[id] ?: return
+        val ms = p.getLong("ms", 0L)
+        state.currentTrack = track
+        state.durationMs = (track.durationSec * 1000).toLong()
+        state.positionMs = ms
+        queue.buildFrom(listOf(id), id)
+        queue.jumpTo(id)
+        publishQueue()
+        resumeFor = id to ms
     }
 
     private fun startTicker() {
@@ -367,7 +442,7 @@ object PlayerController {
     private val listener = object : Player.Listener {
         override fun onIsPlayingChanged(isPlaying: Boolean) {
             state.isPlaying = isPlaying
-            if (isPlaying) startTicker() else handler.removeCallbacks(ticker)
+            if (isPlaying) startTicker() else { handler.removeCallbacks(ticker); saveResume() }
         }
 
         override fun onPlaybackStateChanged(playbackState: Int) {

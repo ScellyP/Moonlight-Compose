@@ -59,6 +59,7 @@ import com.scell.moonlight.ui.theme.LocalTint
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.withContext
+import com.scell.moonlight.ui.components.PlayerSheet
 
 /**
  * Now playing (#sp-view-track): top bar, big cover you can swipe to skip, title and artist, seek bar and the
@@ -70,6 +71,7 @@ fun NowPlayingScreen(onBack: () -> Unit) {
     val state = PlayerController.state
     val tint = LocalTint.current
     val track = state.currentTrack
+    var showMore by remember { mutableStateOf(false) }
 
     Column(Modifier.fillMaxSize().statusBarsPadding()) {
         // Top bar: back chevron, the list the song is playing from, and a spacer where "..." goes later.
@@ -89,8 +91,9 @@ fun NowPlayingScreen(onBack: () -> Unit) {
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
-            Box(Modifier.size(48.dp))
+            IconTap(MoonIcons.More, "More", tint.text) { showMore = true }
         }
+        if (showMore) PlayerSheet(onDismiss = { showMore = false })
 
         Column(
             Modifier.widthIn(max = 440.dp).fillMaxWidth().align(Alignment.CenterHorizontally).padding(horizontal = 24.dp),

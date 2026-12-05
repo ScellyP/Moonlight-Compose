@@ -22,4 +22,7 @@ class PlayerState {
     /** The play order, as song ids. Replaced (never edited) on every change. */
     var queueIds by mutableStateOf<List<String>>(emptyList())
     var connected by mutableStateOf(false)
+    /** A-B repeat: the loop start and end in ms (null = not set). Cleared when the song changes. */
+    var loopStartMs by mutableStateOf<Long?>(null)
+    var loopEndMs by mutableStateOf<Long?>(null)
 }
