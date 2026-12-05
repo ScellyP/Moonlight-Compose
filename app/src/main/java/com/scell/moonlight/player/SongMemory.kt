@@ -60,7 +60,8 @@ object SongMemory {
         load()
         if (!loaded) return
         val list = _liked.value
-        if (track.id in list) {
+        val nowLiked = track.id !in list
+        if (!nowLiked) {
             _liked.value = list - track.id
             likedAt.remove(track.id)
         } else {
@@ -68,6 +69,7 @@ object SongMemory {
             likedAt[track.id] = System.currentTimeMillis()
         }
         schedule()
+        YtSync.liked(track, nowLiked)
     }
 
     /** A song started playing: newest first, one entry per song, at most 100. */

@@ -33,6 +33,9 @@ object AppSettings {
         private set
     var preventClipping by mutableStateOf(true)
         private set
+    /** Report plays and likes to the signed-in YouTube Music account (off by default). */
+    var syncYtm by mutableStateOf(false)
+        private set
 
     fun init(context: Context) {
         if (prefs != null) return
@@ -47,6 +50,8 @@ object AppSettings {
         crossfadeSeconds = p.getInt("crossfadeSeconds", 0).coerceIn(0, 12)
         gainMode = p.getString("gainMode", "off").let { if (it == "track" || it == "album") it!! else "off" }
         preventClipping = p.getBoolean("preventClipping", true)
+        syncYtm = p.getBoolean("syncYtm", false)
+        YtSync.init(context)
     }
 
     fun changeName(value: String) { userName = value.take(16); prefs?.edit()?.putString("userName", userName.trim())?.apply() }
@@ -61,6 +66,7 @@ object AppSettings {
         PlayerController.refreshGain()
     }
     fun changePreventClipping(on: Boolean) { preventClipping = on; prefs?.edit()?.putBoolean("preventClipping", on)?.apply(); PlayerController.refreshGain() }
+    fun changeSyncYtm(on: Boolean) { syncYtm = on; prefs?.edit()?.putBoolean("syncYtm", on)?.apply() }
     fun changeBackgroundDownloads(context: Context, on: Boolean) {
         backgroundDownloads = on
         prefs?.edit()?.putBoolean("backgroundDownloads", on)?.apply()

@@ -117,6 +117,11 @@ fun SettingsScreen(onBack: () -> Unit) {
             )
             TextButton(if (signedIn) "Sign in again" else "Sign in to YouTube", tint.accent) { YtAccount.start() }
             if (signedIn) TextButton("Sign out", Color(0xFFE57373)) { YtAccount.signOut() }
+            SwitchRow(
+                "Sync listening to YouTube Music",
+                "Adds the songs you play and like here to your YouTube Music history, so its recommendations follow what you listen to. Needs the sign-in above. Downloaded songs count when they came from YouTube.",
+                AppSettings.syncYtm && signedIn,
+            ) { if (signedIn) AppSettings.changeSyncYtm(it) else YtAccount.start() }
 
             SectionTitle("About")
             val version = remember(context) {

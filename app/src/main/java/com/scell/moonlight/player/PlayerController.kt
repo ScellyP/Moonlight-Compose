@@ -236,6 +236,7 @@ object PlayerController {
         queue.noteStarted(track.id)
         publishQueue()
         SongMemory.recordPlayed(track)
+        YtSync.played(track)
     }
 
     // ---- volume normalisation (ReplayGain) --------------------------------------------------------
