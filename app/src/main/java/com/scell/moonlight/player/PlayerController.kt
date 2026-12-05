@@ -136,6 +136,11 @@ object PlayerController {
     }
 
     fun next() {
+        if (!state.nextReady) {
+            appContext?.let { android.widget.Toast.makeText(it, "Getting the next song ready...", android.widget.Toast.LENGTH_SHORT).show() }
+            prefetchAhead()         // in case the last try failed: ask again
+            return
+        }
         val id = queue.advance(ignoreRepeatOne = true) ?: return
         load(id)
     }
@@ -203,6 +208,8 @@ object PlayerController {
         val track = find(id) ?: return
         val c = controller ?: return
         enter(track)
+        // A stream needs a moment to be found: stop the old song now, so the screen and the sound agree meanwhile.
+        if (YtStream.isOnline(track.id) && !YtStream.hasLink(track.id)) { PlaybackService.crossfade?.cancel(); c.pause() }
 
         val myToken = ++loadToken
         worker.execute {
@@ -225,13 +232,33 @@ object PlayerController {
                 c.prepare()
                 c.play()
             }
-            // Get the next streamed song's link ready so it starts without a wait.
-            val ctx = appContext
-            val nextId = queue.peekNext()
-            if (ctx != null && nextId != null && myToken == loadToken && YtStream.isOnline(nextId)) {
-                try { YtStream.prefetch(ctx, nextId) } catch (e: Exception) { /* it will resolve when it is its turn */ }
+        }
+        prefetchAhead()
+    }
+
+    private val prefetcher = Executors.newSingleThreadExecutor()
+
+    /** Gets the links of the next few streamed songs ready in the background, so Next starts them without a wait. */
+    private fun prefetchAhead() {
+        refreshNextReady()
+        val ctx = appContext ?: return
+        val ahead = (1..3).mapNotNull { queue.order.getOrNull(queue.index + it) } + listOfNotNull(queue.peekNext())
+        val ids = ahead.filter { YtStream.isOnline(it) && !YtStream.hasLink(it) }.distinct()
+        if (ids.isEmpty()) return
+        prefetcher.execute {
+            for (id in ids) {
+                val ok = try { YtStream.resolve(ctx, id) != null } catch (e: Exception) { false }
+                handler.post {
+                    refreshNextReady()
+                    if (!ok) handler.postDelayed({ prefetchAhead() }, 5000)     // no link yet (offline?): try again shortly
+                }
             }
         }
+    }
+
+    private fun refreshNextReady() {
+        val n = queue.peekNext()
+        state.nextReady = n == null || !YtStream.isOnline(n) || YtStream.hasLink(n)
     }
 
     /** The song that is now current: screen state, queue bookkeeping, history. */
@@ -354,6 +381,7 @@ object PlayerController {
         state.queueIndex = queue.index
         state.queueSize = queue.order.size
         state.queueIds = queue.order
+        refreshNextReady()
     }
 
     private fun onEnded() {

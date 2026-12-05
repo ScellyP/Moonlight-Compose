@@ -27,6 +27,15 @@ object YtStream {
     private class Link(val url: String, val at: Long)
     private val links = ConcurrentHashMap<String, Link>()
 
+    private val failed = java.util.Collections.synchronizedSet(HashSet<String>())
+    private val locks = ConcurrentHashMap<String, Any>()
+
+    /** True when the stream link is ready now (resolved and not stale). */
+    fun hasLink(id: String): Boolean = links[id]?.let { System.currentTimeMillis() - it.at < LINK_LIFETIME_MS } == true
+
+    /** Ready, or tried and failed: either way there is nothing more to wait for. */
+    fun isSettled(id: String): Boolean = hasLink(id) || id in failed
+
     fun track(id: String): Track? = tracks[id]
     fun coverUrl(id: String): String? = covers[id]
 
@@ -51,7 +60,13 @@ object YtStream {
     }
 
     /** The stream link for a song id ("yt:..."), from memory or freshly resolved. Blocking: call off the main thread. */
-    fun resolve(context: Context, id: String): String? {
+    fun resolve(context: Context, id: String): String? = synchronized(locks.getOrPut(id) { Any() }) {
+        val r = resolveLocked(context, id)
+        if (r == null) failed.add(id) else failed.remove(id)
+        r
+    }
+
+    private fun resolveLocked(context: Context, id: String): String? {
         val now = System.currentTimeMillis()
         links[id]?.let { if (now - it.at < LINK_LIFETIME_MS) return it.url }
         val vid = videoIdOf(id)
@@ -131,18 +146,18 @@ object YtStream {
         } catch (e: Exception) { null }
     }
 
-    /**
-     * "Play similar songs": plays [seed] first (as it is, local or streamed), then YouTube Music's radio for it.
-     * Returns false when nothing similar was found. Call from a coroutine: it talks to the network.
-     */
-    suspend fun playSimilar(context: Context, seed: Track): Boolean {
+    /** YouTube Music's radio for [seed] (what "similar songs" shows). Empty when none were found. Call from a coroutine. */
+    suspend fun fetchSimilar(context: Context, seed: Track): List<YtMusicBrowse.Track> {
         val vid = YtSync.videoIdFor(seed)
-            ?: (Ytm.findSong(context, seed.title, seed.artist) ?: return false).videoId
-        val similar = Ytm.radio(context, vid).filter { it.videoId != vid }
-        if (similar.isEmpty()) return false
-        val ids = listOf(seed.id) + similar.map { register(it).id }
-        PlayerController.play(ids.distinct(), seed.id)
-        return true
+            ?: (Ytm.findSong(context, seed.title, seed.artist) ?: return emptyList()).videoId
+        return Ytm.radio(context, vid).filter { it.videoId != vid }
+    }
+
+    /** Plays [seed] first, then [similar] after it; [from] >= 0 starts at that similar song instead of the seed. */
+    fun playSimilar(seed: Track, similar: List<YtMusicBrowse.Track>, from: Int = -1) {
+        val ids = (listOf(seed.id) + similar.map { register(it).id }).distinct()
+        val start = if (from in similar.indices) PREFIX + similar[from].videoId else seed.id
+        PlayerController.play(ids, start)
     }
 
     /** Plays [list] (YouTube Music results) from [index]; the rest of the list becomes the queue. */

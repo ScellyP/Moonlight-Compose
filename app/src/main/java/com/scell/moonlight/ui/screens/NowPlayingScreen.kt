@@ -181,7 +181,7 @@ fun NowPlayingScreen(onBack: () -> Unit) {
                     modifier = Modifier.size(32.dp),
                 )
             }
-            TransportButton(MoonIcons.NextSolid, "Next track", 32.dp, tint.text, Modifier.alpha(idle)) { PlayerController.next() }
+            TransportButton(MoonIcons.NextSolid, "Next track", 32.dp, tint.text, Modifier.alpha(if (state.nextReady) idle else 0.3f)) { PlayerController.next() }
             TransportButton(
                 if (state.repeat == Repeat.ONE) MoonIcons.RepeatOne else MoonIcons.Repeat,
                 "Repeat", 24.dp,
@@ -225,7 +225,7 @@ private fun CoverPager(modifier: Modifier = Modifier) {
     HorizontalPager(
         state = pager,
         pageSpacing = 16.dp,
-        userScrollEnabled = ids.size > 1,
+        userScrollEnabled = ids.size > 1 && state.nextReady,
         modifier = modifier.fillMaxWidth().aspectRatio(1f),
     ) { page ->
         val id = ids.getOrNull(page)
