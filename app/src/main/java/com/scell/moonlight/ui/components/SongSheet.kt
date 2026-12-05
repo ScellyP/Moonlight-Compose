@@ -31,6 +31,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.lerp
@@ -56,7 +57,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-private enum class Page { MENU, EDIT, ADD_TO, MOVE_TO, DELETE }
+private enum class Page { MENU, EDIT, ADD_TO, MOVE_TO, DELETE, SIMILAR }
 
 /**
  * The "..." menu of a song (#sp-sheet and song-menu.js): Edit song info, Share song, Like, Add to playlist, Move /
@@ -85,6 +86,12 @@ fun SongSheet(
     val state = PlayerController.state
     val looping = state.currentTrack?.id == track.id && state.repeat == Repeat.ONE
     var page by remember { mutableStateOf(Page.MENU) }
+    var similar by remember { mutableStateOf<List<com.scell.moonlight.YtMusicBrowse.Track>?>(null) }
+    androidx.compose.runtime.LaunchedEffect(page) {
+        if (page == Page.SIMILAR && similar == null) {
+            similar = try { YtStream.fetchSimilar(context.applicationContext, track) } catch (e: Exception) { emptyList() }
+        }
+    }
 
     fun say(text: String) = Toast.makeText(context, text, Toast.LENGTH_SHORT).show()
 
@@ -136,16 +143,7 @@ fun SongSheet(
                             run("Removed from this playlist", "Could not remove it from this playlist") { SongOps.removeFromPlaylist(track, listName!!) }
                         }
                     }
-                    SheetRow(MoonIcons.MoonMusic, "Play similar songs") {
-                        say("Finding similar songs...")
-                        val app = context.applicationContext
-                        // The sheet closes at once, so this must outlive it: not the sheet's own scope.
-                        kotlinx.coroutines.CoroutineScope(Dispatchers.Main).launch {
-                            val ok = try { YtStream.playSimilar(app, track) } catch (e: Exception) { false }
-                            if (!ok) Toast.makeText(app, "No similar songs found (needs internet)", Toast.LENGTH_SHORT).show()
-                        }
-                        onDismiss()
-                    }
+                    SheetRow(MoonIcons.MoonMusic, "Play similar songs") { page = Page.SIMILAR }
                     SheetRow(MoonIcons.QueueAdd, "Add to Queue", onAddToQueue)
                     SheetRow(MoonIcons.Queue, "Go to Queue", onGoToQueue)
                     SheetRow(MoonIcons.RepeatOne, if (looping) "Stop looping this song" else "Play on loop") {
@@ -179,6 +177,33 @@ fun SongSheet(
                             }
                         },
                     )
+                }
+                Page.SIMILAR -> {
+                    BackRow("Similar songs") { page = Page.MENU }
+                    when {
+                        similar == null -> Text("Finding similar songs...", color = tint.muted, fontSize = 14.sp, modifier = Modifier.padding(horizontal = 20.dp, vertical = 12.dp))
+                        similar!!.isEmpty() -> Text("No similar songs found. This needs an internet connection.", color = tint.muted, fontSize = 14.sp, modifier = Modifier.padding(horizontal = 20.dp, vertical = 12.dp))
+                        else -> {
+                            val list = similar!!
+                            ActionButton("Play these", primary = true) { YtStream.playSimilar(track, list); onDismiss() }
+                            list.forEachIndexed { i, t ->
+                                Row(
+                                    Modifier.fillMaxWidth().height(60.dp).clickable(role = Role.Button) { YtStream.playSimilar(track, list, i); onDismiss() }
+                                        .padding(horizontal = 20.dp, vertical = 6.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    androidx.compose.foundation.layout.Box(
+                                        Modifier.size(48.dp).clip(RoundedCornerShape(4.dp)).background(tint.text.copy(alpha = 0.12f)),
+                                    ) { com.scell.moonlight.ui.components.UrlImage(t.coverUrl, Modifier.fillMaxSize()) }
+                                    Spacer(Modifier.width(14.dp))
+                                    Column {
+                                        Text(t.title, color = tint.text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                        Text(t.artist, color = tint.muted, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    }
+                                }
+                            }
+                        }
+                    }
                 }
                 Page.DELETE -> {
                     BackRow("Delete song") { page = Page.MENU }

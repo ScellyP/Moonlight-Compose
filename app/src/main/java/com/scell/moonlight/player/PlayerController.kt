@@ -136,6 +136,10 @@ object PlayerController {
     }
 
     fun next() {
+        if (!state.nextReady) {
+            appContext?.let { android.widget.Toast.makeText(it, "Getting the next song ready...", android.widget.Toast.LENGTH_SHORT).show() }
+            return
+        }
         val id = queue.advance(ignoreRepeatOne = true) ?: return
         load(id)
     }
@@ -225,13 +229,30 @@ object PlayerController {
                 c.prepare()
                 c.play()
             }
-            // Get the next streamed song's link ready so it starts without a wait.
-            val ctx = appContext
-            val nextId = queue.peekNext()
-            if (ctx != null && nextId != null && myToken == loadToken && YtStream.isOnline(nextId)) {
-                try { YtStream.prefetch(ctx, nextId) } catch (e: Exception) { /* it will resolve when it is its turn */ }
+        }
+        prefetchAhead()
+    }
+
+    private val prefetcher = Executors.newSingleThreadExecutor()
+
+    /** Gets the links of the next few streamed songs ready in the background, so Next starts them without a wait. */
+    private fun prefetchAhead() {
+        refreshNextReady()
+        val ctx = appContext ?: return
+        val ahead = (1..3).mapNotNull { queue.order.getOrNull(queue.index + it) } + listOfNotNull(queue.peekNext())
+        val ids = ahead.filter { YtStream.isOnline(it) && !YtStream.hasLink(it) }.distinct()
+        if (ids.isEmpty()) return
+        prefetcher.execute {
+            for (id in ids) {
+                try { YtStream.resolve(ctx, id) } catch (e: Exception) { /* it will be tried again when it is its turn */ }
+                handler.post { refreshNextReady() }
             }
         }
+    }
+
+    private fun refreshNextReady() {
+        val n = queue.peekNext()
+        state.nextReady = n == null || !YtStream.isOnline(n) || YtStream.isSettled(n)
     }
 
     /** The song that is now current: screen state, queue bookkeeping, history. */
@@ -354,6 +375,7 @@ object PlayerController {
         state.queueIndex = queue.index
         state.queueSize = queue.order.size
         state.queueIds = queue.order
+        refreshNextReady()
     }
 
     private fun onEnded() {

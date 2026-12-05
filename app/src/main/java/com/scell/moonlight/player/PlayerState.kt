@@ -23,6 +23,8 @@ class PlayerState {
     var queueIds by mutableStateOf<List<String>>(emptyList())
     var connected by mutableStateOf(false)
     /** A-B repeat: the loop start and end in ms (null = not set). Cleared when the song changes. */
+    /** False while the next song is a stream whose link is still being fetched (Next waits). */
+    var nextReady by mutableStateOf(true)
     var loopStartMs by mutableStateOf<Long?>(null)
     var loopEndMs by mutableStateOf<Long?>(null)
 }
