@@ -181,7 +181,7 @@ fun NowPlayingScreen(onBack: () -> Unit) {
                     modifier = Modifier.size(32.dp),
                 )
             }
-            TransportButton(MoonIcons.NextSolid, "Next track", 32.dp, tint.text, Modifier.alpha(if (state.nextReady) idle else 0.3f)) { PlayerController.next() }
+            TransportButton(MoonIcons.NextSolid, "Next track", 32.dp, tint.text, Modifier.alpha(idle)) { PlayerController.next() }
             TransportButton(
                 if (state.repeat == Repeat.ONE) MoonIcons.RepeatOne else MoonIcons.Repeat,
                 "Repeat", 24.dp,
