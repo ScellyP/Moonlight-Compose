@@ -61,7 +61,7 @@ import com.scell.moonlight.ui.theme.LocalTint
 import java.util.Calendar
 
 private const val QUICK_TILES = 6
-private const val HIDE_ALL_ABOVE = 8
+private const val HIDE_ALL_ABOVE = 5
 
 private class HomeList(val name: String?, val title: String, val count: Int, val coverId: String?)
 
@@ -99,7 +99,9 @@ fun HomeScreen(onOpenList: (String?) -> Unit, onOpenSettings: () -> Unit, vm: Pl
         }
     }
     val all = HomeList(null, "All songs", tracks.size, tracks.firstOrNull()?.id)
-    val tiles = (if (lists.size > HIDE_ALL_ABOVE) lists else listOf(all) + lists).take(QUICK_TILES)
+    // With many playlists of their own the "All songs" tile makes way for them (a playlist that is itself called
+    // "All songs" counts as that tile).
+    val tiles = (if (lists.size > HIDE_ALL_ABOVE) lists.filter { !it.title.equals("All songs", true) } else listOf(all) + lists).take(QUICK_TILES)
 
     LazyColumn(
         Modifier.fillMaxSize().statusBarsPadding(),
@@ -156,6 +158,16 @@ fun HomeScreen(onOpenList: (String?) -> Unit, onOpenSettings: () -> Unit, vm: Pl
                 }
             }
         }
+        if (lists.isNotEmpty()) {
+            item(key = "lists-h") { ShelfTitle("Constellations") }
+            item(key = "lists") {
+                LazyRow(contentPadding = PaddingValues(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    items(lists, key = { it.name ?: "" }) { l ->
+                        Card(l, if (l.count == 0) "No songs yet" else "${l.count} ${if (l.count == 1) "song" else "songs"}") { onOpenList(l.name) }
+                    }
+                }
+            }
+        }
         item(key = "made-h") { ShelfTitle("Made for you") }
         item(key = "made") {
             LazyRow(contentPadding = PaddingValues(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -183,16 +195,6 @@ fun HomeScreen(onOpenList: (String?) -> Unit, onOpenSettings: () -> Unit, vm: Pl
                             Text(t.title, color = tint.text, fontSize = 14.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             Text(t.artist, color = tint.muted, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
-                    }
-                }
-            }
-        }
-        if (lists.isNotEmpty()) {
-            item(key = "lists-h") { ShelfTitle("Constellations") }
-            item(key = "lists") {
-                LazyRow(contentPadding = PaddingValues(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    items(lists, key = { it.name ?: "" }) { l ->
-                        Card(l, if (l.count == 0) "No songs yet" else "${l.count} ${if (l.count == 1) "song" else "songs"}") { onOpenList(l.name) }
                     }
                 }
             }
