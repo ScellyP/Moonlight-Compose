@@ -131,6 +131,20 @@ object YtStream {
         } catch (e: Exception) { null }
     }
 
+    /**
+     * "Play similar songs": plays [seed] first (as it is, local or streamed), then YouTube Music's radio for it.
+     * Returns false when nothing similar was found. Call from a coroutine: it talks to the network.
+     */
+    suspend fun playSimilar(context: Context, seed: Track): Boolean {
+        val vid = YtSync.videoIdFor(seed)
+            ?: (Ytm.findSong(context, seed.title, seed.artist) ?: return false).videoId
+        val similar = Ytm.radio(context, vid).filter { it.videoId != vid }
+        if (similar.isEmpty()) return false
+        val ids = listOf(seed.id) + similar.map { register(it).id }
+        PlayerController.play(ids.distinct(), seed.id)
+        return true
+    }
+
     /** Plays [list] (YouTube Music results) from [index]; the rest of the list becomes the queue. */
     fun play(list: List<YtMusicBrowse.Track>, index: Int) {
         val ids = list.map { register(it).id }

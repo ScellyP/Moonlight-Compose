@@ -28,7 +28,8 @@ object YtSync {
 
     private fun enabled() = AppSettings.syncYtm && appContext != null
 
-    private fun videoIdFor(track: Track): String? {
+    /** The YouTube video a song came from (streamed id, or the link inside a downloaded file's tags); null if unknown. */
+    fun videoIdFor(track: Track): String? {
         if (YtStream.isOnline(track.id)) return YtStream.videoIdOf(track.id)
         val cached = idOfFile[track.id]
         if (cached != null) return cached.ifEmpty { null }

@@ -46,6 +46,7 @@ import com.scell.moonlight.player.PlayerController
 import com.scell.moonlight.player.PlayerViewModel
 import com.scell.moonlight.player.Repeat
 import com.scell.moonlight.player.SongMemory
+import com.scell.moonlight.player.YtStream
 import com.scell.moonlight.player.SongOps
 import com.scell.moonlight.player.Track
 import com.scell.moonlight.ui.activityViewModel
@@ -134,6 +135,16 @@ fun SongSheet(
                         SheetRow(MoonIcons.CircleMinus, "Remove from this playlist") {
                             run("Removed from this playlist", "Could not remove it from this playlist") { SongOps.removeFromPlaylist(track, listName!!) }
                         }
+                    }
+                    SheetRow(MoonIcons.MoonMusic, "Play similar songs") {
+                        say("Finding similar songs...")
+                        val app = context.applicationContext
+                        // The sheet closes at once, so this must outlive it: not the sheet's own scope.
+                        kotlinx.coroutines.CoroutineScope(Dispatchers.Main).launch {
+                            val ok = try { YtStream.playSimilar(app, track) } catch (e: Exception) { false }
+                            if (!ok) Toast.makeText(app, "No similar songs found (needs internet)", Toast.LENGTH_SHORT).show()
+                        }
+                        onDismiss()
                     }
                     SheetRow(MoonIcons.QueueAdd, "Add to Queue", onAddToQueue)
                     SheetRow(MoonIcons.Queue, "Go to Queue", onGoToQueue)

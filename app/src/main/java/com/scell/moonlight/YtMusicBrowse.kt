@@ -122,6 +122,27 @@ object YtMusicBrowse {
         return parseSections(response)
     }
 
+    /** The songs YouTube Music's radio plays after [videoId] (the song itself comes first). Empty when there are none. */
+    fun radio(videoId: String, auth: YtMusicAuth.Result.Success? = null): List<Track> {
+        val payload = """{"context":{"client":{"clientName":"WEB_REMIX","clientVersion":"1.20240101.01.00","hl":"en","gl":"US"}},"videoId":${jsonQuote(videoId)},"playlistId":${jsonQuote("RDAMVM$videoId")},"watchEndpointMusicSupportedConfigs":{"watchEndpointMusicConfig":{"hasPersistentPlaylistPanel":true,"musicVideoType":"MUSIC_VIDEO_TYPE_ATV"}}}"""
+        val root = JsonParser.parse(postJson("https://music.youtube.com/youtubei/v1/next?prettyPrint=false", payload, auth?.headers)) as? Map<*, *> ?: return emptyList()
+        val tab = root.obj("contents")?.obj("singleColumnMusicWatchNextResultsRenderer")?.obj("tabbedRenderer")
+            ?.obj("watchNextTabbedResultsRenderer")?.list("tabs")?.firstObj()
+        val items = tab?.obj("tabRenderer")?.obj("content")?.obj("musicQueueRenderer")?.obj("content")
+            ?.obj("playlistPanelRenderer")?.list("contents") ?: return emptyList()
+        return items.mapNotNull { entry ->
+            val m = entry as? Map<*, *> ?: return@mapNotNull null
+            val r = m.obj("playlistPanelVideoRenderer") ?: m.obj("playlistPanelVideoWrapperRenderer")?.obj("primaryRenderer")?.obj("playlistPanelVideoRenderer")
+                ?: return@mapNotNull null
+            val id = r.str("videoId")?.takeIf { it.isNotBlank() } ?: return@mapNotNull null
+            val title = r.obj("title")?.allRunsText() ?: return@mapNotNull null
+            val by = r.obj("longBylineText")?.list("runs")?.mapNotNull { (it as? Map<*, *>)?.str("text")?.trim() }
+                ?.filter { it.isNotEmpty() && it != "•" } ?: emptyList()
+            val cover = (r.obj("thumbnail")?.list("thumbnails")?.lastOrNull() as? Map<*, *>)?.str("url")
+            Track(title, by.firstOrNull() ?: "Unknown", by.getOrNull(1), r.obj("lengthText").firstRunText(), id, cover)
+        }.distinctBy { it.videoId }
+    }
+
     /** One row of recommendations on YouTube Music's home page ("Quick picks", "Listen again", ...). */
     data class Shelf(val title: String, val tracks: List<Track>)
 

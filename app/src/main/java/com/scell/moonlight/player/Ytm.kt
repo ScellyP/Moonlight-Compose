@@ -41,6 +41,12 @@ object Ytm {
     suspend fun sectionTracks(context: Context, id: String, continuation: String?, params: String?): YtMusicBrowse.TracksPage =
         io { YtMusicBrowse.sectionTracks(id, continuation, auth(context), params) }
 
+    suspend fun radio(context: Context, videoId: String): List<YtMusicBrowse.Track> =
+        io { YtMusicBrowse.radio(videoId, auth(context)) }
+
+    suspend fun findSong(context: Context, title: String, artist: String): YtMusicBrowse.Track? =
+        io { YtMusicBrowse.searchSongs("$title $artist".trim(), auth(context)).firstOrNull() }
+
     suspend fun homeShelves(context: Context): List<YtMusicBrowse.Shelf> =
         io { YtMusicBrowse.homeShelves(auth(context)) }
 
