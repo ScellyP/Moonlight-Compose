@@ -5,6 +5,7 @@ import androidx.compose.animation.core.spring
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -60,6 +61,8 @@ fun SongRow(
     onQueue: (() -> Unit)?,
     modifier: Modifier = Modifier,
     onRemove: (() -> Unit)? = null,
+    onLongClick: (() -> Unit)? = null,
+    selected: Boolean? = null,
     tokens: List<String> = emptyList(),
     showCover: Boolean = false,
 ) {
@@ -125,11 +128,17 @@ fun SongRow(
                         },
                     )
                 }
-                .clickable(role = Role.Button, onClick = onClick)
+                .combinedClickable(role = Role.Button, onClick = onClick, onLongClick = onLongClick)
                 .heightIn(min = 58.dp)
                 .padding(start = 20.dp, end = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
+            if (selected != null) {
+                Box(
+                    Modifier.padding(end = 12.dp).size(22.dp).background(if (selected) tint.accent else tint.text.copy(alpha = 0.18f), androidx.compose.foundation.shape.CircleShape),
+                    contentAlignment = Alignment.Center,
+                ) { if (selected) Text("✓", color = tint.accentInk, fontSize = 13.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold) }
+            }
             if (showCover) {
                 TrackCover(track.id, Modifier.padding(vertical = 6.dp).size(48.dp), 22.dp, RoundedCornerShape(4.dp))
                 Spacer(Modifier.width(12.dp))

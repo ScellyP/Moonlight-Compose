@@ -94,6 +94,7 @@ class PlayerViewModel(app: Application) : AndroidViewModel(app) {
         /** The two virtual lists the Songs tab can show besides All songs and the playlists. */
         const val LIKED = "@liked"
         const val RECENT = "@recent"
+        fun isVirtual(name: String?) = name == LIKED || name == RECENT
         fun listTitle(name: String?) = when (name) {
             null -> "All songs"
             LIKED -> "Liked"

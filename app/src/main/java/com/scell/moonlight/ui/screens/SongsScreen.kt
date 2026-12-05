@@ -82,11 +82,32 @@ fun SongsScreen(onBack: () -> Unit, vm: PlayerViewModel = activityViewModel()) {
 
     var query by remember { mutableStateOf("") }
     var sheetTrack by remember { mutableStateOf<Track?>(null) }
+    var picked by remember { mutableStateOf(setOf<String>()) }              // multi-select: hold a song to start
+    var pickSheet by remember { mutableStateOf<String?>(null) }             // "add" or "move"
+    var confirmDelete by remember { mutableStateOf(false) }
+    val allTracks by vm.tracks.collectAsState()
+    androidx.compose.runtime.LaunchedEffect(listName) { picked = emptySet() }
+    androidx.activity.compose.BackHandler(picked.isNotEmpty()) { picked = emptySet() }
+    val selectedTracks = tracks.filter { it.id in picked }
+
+    /** Runs [work] for every selected song off the main thread, says how it went, rescans and clears the selection. */
+    fun bulk(ok: String, fail: String, work: (Track) -> Boolean) {
+        val list = selectedTracks
+        picked = emptySet()
+        scope.launch {
+            val done = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                list.count { try { work(it) } catch (e: Exception) { false } }
+            }
+            Toast.makeText(context, if (done == list.size) ok else "$fail ($done of ${list.size} done)", Toast.LENGTH_SHORT).show()
+            vm.refresh()
+        }
+    }
     val q = fold(query.trim())
     val shown = remember(tracks, q) {
         if (q.isEmpty()) tracks else tracks.filter { fold("${it.title} ${it.artist} ${it.album}").contains(q) }
     }
 
+    Box(Modifier.fillMaxSize()) {
     Column(Modifier.fillMaxSize().statusBarsPadding()) {
         Box(
             Modifier.padding(start = 4.dp, top = 4.dp).size(48.dp).clickable(role = Role.Button, onClick = onBack),
@@ -183,15 +204,67 @@ fun SongsScreen(onBack: () -> Unit, vm: PlayerViewModel = activityViewModel()) {
                         SongRow(
                             track = track,
                             isCurrent = state.currentTrack?.id == track.id,
-                            onClick = { vm.play(track) },
-                            onMore = { sheetTrack = track },
-                            onQueue = { queueToast(context, track) },
+                            onClick = { if (picked.isNotEmpty()) picked = if (track.id in picked) picked - track.id else picked + track.id else vm.play(track) },
+                            onMore = if (picked.isEmpty()) ({ sheetTrack = track }) else null,
+                            onQueue = if (picked.isEmpty()) ({ queueToast(context, track) }) else null,
+                            onLongClick = { picked = picked + track.id },
+                            selected = if (picked.isNotEmpty()) track.id in picked else null,
                         )
                     }
                 }
             }
         }
     }
+    if (picked.isNotEmpty()) com.scell.moonlight.ui.components.SelectionBar(
+        count = picked.size,
+        inPlaylist = listName != null && !PlayerViewModel.isVirtual(listName),
+        onAddToPlaylist = { pickSheet = "add" },
+        onMove = { pickSheet = "move" },
+        onQueue = {
+            val ids = selectedTracks.map { it.id }
+            ids.asReversed().forEach { PlayerController.addNext(it) }       // keeps their order after the playing song
+            Toast.makeText(context, "Added ${ids.size} songs to queue", Toast.LENGTH_SHORT).show()
+            picked = emptySet()
+        },
+        onDelete = { confirmDelete = true },
+        onClose = { picked = emptySet() },
+        modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = LocalBottomChromeHeight.current + 8.dp),
+    )
+    }
+
+    pickSheet?.let { mode ->
+        val moving = mode == "move"
+        com.scell.moonlight.ui.components.PlaylistPickSheet(
+            title = if (moving) "Move ${picked.size} songs to" else "Add ${picked.size} songs to",
+            names = remember(allTracks) { allTracks.flatMap { it.playlists }.distinctBy { it.lowercase() }.sortedBy { it.lowercase() } },
+            onPick = { name ->
+                pickSheet = null
+                val from = listName
+                bulk(if (moving) "Moved to $name" else "Added to $name", "Some songs could not be changed") { t ->
+                    val clean = name.trim()
+                    val added = t.playlists.any { it.equals(clean, true) } ||
+                        (com.scell.moonlight.player.SongOps.addToPlaylist(t, clean) || com.scell.moonlight.player.SongOps.addToNewPlaylist(t, clean))
+                    added && (!moving || from == null || com.scell.moonlight.player.SongOps.removeFromPlaylist(t, from))
+                }
+            },
+            onDismiss = { pickSheet = null },
+        )
+    }
+
+    if (confirmDelete) androidx.compose.material3.AlertDialog(
+        onDismissRequest = { confirmDelete = false },
+        title = { Text("Delete ${picked.size} songs?") },
+        text = { Text("This deletes the song files from your phone for good.") },
+        confirmButton = {
+            androidx.compose.material3.TextButton(onClick = {
+                confirmDelete = false
+                val cur = state.currentTrack?.id
+                if (cur != null && cur in picked) { if (state.queueSize > 1) PlayerController.next() else if (state.isPlaying) PlayerController.togglePlay() }
+                bulk("Deleted", "Some songs could not be deleted") { com.scell.moonlight.player.SongOps.delete(it) }
+            }) { Text("Delete", color = androidx.compose.ui.graphics.Color(0xFFE57373)) }
+        },
+        dismissButton = { androidx.compose.material3.TextButton(onClick = { confirmDelete = false }) { Text("Cancel") } },
+    )
 
     sheetTrack?.let { t ->
         SongSheet(
