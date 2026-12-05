@@ -121,54 +121,46 @@ fun DownloadScreen(vm: PlayerViewModel = activityViewModel()) {
             }
         }
         LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(start = 20.dp, end = 20.dp, bottom = LocalBottomChromeHeight.current + 16.dp)) {
-            if (batches.isNotEmpty()) {
-                item(key = "queue-h") {
-                    Row(Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Text("From search", color = tint.text, fontSize = 19.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
-                        if (batches.any { it.finished }) {
-                            Text("Clear", color = tint.muted, fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
-                                modifier = Modifier.clickable(role = Role.Button) { downloader.clearFinishedBulk(); batches = readBatches(downloader.bulkStateJson()) }
-                                    .padding(vertical = 8.dp, horizontal = 4.dp))
-                        }
-                    }
-                }
-                for (b in batches) batch(b, downloader) { batches = readBatches(downloader.bulkStateJson()) }
-            }
+            // The paste button (or the wizard step in progress) comes first, so it is always in reach.
             item(key = "stage") { Stage(playlistNames, vm) }
+            if (batches.isNotEmpty()) downloadsList(batches, downloader) { batches = readBatches(downloader.bulkStateJson()) }
         }
     }
 }
 
-private fun androidx.compose.foundation.lazy.LazyListScope.batch(b: QueueBatch, downloader: SongDownloader, onChange: () -> Unit) {
-    item(key = "batch-" + b.id) {
+/** All downloads started from search as one compact list: a summary line, then one row per song. */
+private fun androidx.compose.foundation.lazy.LazyListScope.downloadsList(batches: List<QueueBatch>, downloader: SongDownloader, onChange: () -> Unit) {
+    val rows = batches.flatMap { b -> b.items.mapIndexed { i, it -> Triple(b, i, it) } }
+    item(key = "dl-head") {
         val tint = LocalTint.current
-        val done = b.items.count { it.state == "done" }
-        val skipped = b.items.count { it.state == "skipped" }
-        val failed = b.items.count { it.state == "failed" }
-        val parts = ArrayList<String>()
-        parts.add("$done / ${b.items.size} downloaded")
-        if (skipped > 0) parts.add("$skipped already on device")
-        if (failed > 0) parts.add("$failed failed")
-        if (b.cancelled) parts.add("cancelled")
-        val active = if (!b.finished && b.percent >= 0) b.percent / 100f else 0f
-        val fraction = ((done + skipped + failed + active) / b.items.size.coerceAtLeast(1)).coerceIn(0f, 1f)
-        Column(Modifier.fillMaxWidth().padding(top = 10.dp)) {
-            Text(b.folder, color = tint.text, fontSize = 20.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(parts.joinToString(" · "), color = tint.muted, fontSize = 13.sp)
-            Spacer(Modifier.height(8.dp))
-            Box(Modifier.fillMaxWidth().height(4.dp).clip(RoundedCornerShape(2.dp)).background(tint.text.copy(alpha = 0.18f))) {
-                Box(Modifier.fillMaxWidth(fraction).height(4.dp).background(tint.accent))
+        val active = rows.count { it.third.state == "downloading" }
+        val queued = rows.count { it.third.state != "downloading" && it.third.state != "done" && it.third.state != "skipped" && it.third.state != "failed" && it.third.state != "cancelled" }
+        val done = rows.count { it.third.state == "done" || it.third.state == "skipped" }
+        val failed = rows.count { it.third.state == "failed" }
+        val summary = listOfNotNull(
+            "$active downloading".takeIf { active > 0 }, "$queued waiting".takeIf { queued > 0 },
+            "$done done".takeIf { done > 0 }, "$failed failed".takeIf { failed > 0 },
+        ).joinToString(" · ").ifEmpty { "Nothing running" }
+        val running = batches.any { !it.finished }
+        Column(Modifier.fillMaxWidth().padding(top = 28.dp, bottom = 6.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("Downloads", color = tint.text, fontSize = 19.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                if (running) Text(
+                    "Cancel all", color = tint.accent, fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier.clickable(role = Role.Button) {
+                        batches.filter { !it.finished && !it.cancelled }.forEach { downloader.cancelBulkDownload(it.id) }; onChange()
+                    }.padding(vertical = 8.dp, horizontal = 4.dp),
+                )
+                if (batches.any { it.finished }) Text(
+                    "Clear", color = tint.muted, fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier.clickable(role = Role.Button) { downloader.clearFinishedBulk(); onChange() }.padding(vertical = 8.dp, horizontal = 4.dp),
+                )
             }
-            if (!b.finished) {
-                Spacer(Modifier.height(10.dp))
-                Pill(if (b.cancelled) "Cancelling…" else "Cancel", primary = false, enabled = !b.cancelled) {
-                    downloader.cancelBulkDownload(b.id); onChange()
-                }
-            }
+            Text(summary, color = tint.muted, fontSize = 13.sp)
         }
     }
-    items(b.items.size, key = { "batch-" + b.id + "-" + it }) { i ->
-        val it = b.items[i]
+    items(rows.size, key = { "dl-" + rows[it].first.id + "-" + rows[it].second }) { n ->
+        val (b, _, it) = rows[n]
         val tint = LocalTint.current
         Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(44.dp).clip(RoundedCornerShape(4.dp)).background(tint.text.copy(alpha = 0.12f)), contentAlignment = Alignment.Center) {
@@ -176,19 +168,30 @@ private fun androidx.compose.foundation.lazy.LazyListScope.batch(b: QueueBatch, 
             }
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
-                Text(it.name, color = tint.text, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                val line = when (it.state) {
+                Text(it.name, color = tint.text, fontSize = 15.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                val status = when (it.state) {
                     "downloading" -> if (b.percent >= 0) "${b.percent}%" + (if (b.speed.isNotEmpty()) " · ${b.speed}" else "") +
-                        (if (b.eta > 0) " · ETA ${b.eta / 60}:${"%02d".format(b.eta % 60)}" else "") else "Downloading…"
-                    "done" -> "Completed"
-                    "skipped" -> "Already on device"
+                        (if (b.eta > 0) " · ${b.eta / 60}:${"%02d".format(b.eta % 60)} left" else "") else "Downloading…"
+                    "done" -> "Saved to ${b.folder}"
+                    "skipped" -> "Already on your phone"
                     "failed" -> "Failed" + if (it.error.isNotEmpty()) " · ${it.error}" else ""
                     "cancelled" -> "Cancelled"
-                    else -> "Queued"
+                    else -> "Waiting · ${b.folder}"
                 }
-                Text(line, color = if (it.state == "failed") tint.accent else tint.muted, fontSize = 12.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Text(status, color = if (it.state == "failed") tint.accent else tint.muted, fontSize = 12.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                if (it.state == "downloading") {
+                    Spacer(Modifier.height(5.dp))
+                    Box(Modifier.fillMaxWidth().height(3.dp).clip(RoundedCornerShape(2.dp)).background(tint.text.copy(alpha = 0.18f))) {
+                        if (b.percent >= 0) Box(Modifier.fillMaxWidth(b.percent / 100f).height(3.dp).background(tint.accent))
+                    }
+                }
             }
-            if (it.state == "downloading") CircularProgressIndicator(Modifier.size(20.dp), color = tint.accent, strokeWidth = 2.dp)
+            Spacer(Modifier.width(10.dp))
+            when (it.state) {
+                "downloading" -> CircularProgressIndicator(Modifier.size(18.dp), color = tint.accent, strokeWidth = 2.dp)
+                "done", "skipped" -> Text("✓", color = tint.accent, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                "failed" -> Text("!", color = tint.accent, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+            }
         }
     }
 }
@@ -217,10 +220,10 @@ private fun Stage(playlists: List<String>, vm: PlayerViewModel) {
     val context = LocalContext.current
     val w = DownloadWizard
     val item = w.current
-    Column(Modifier.fillMaxWidth().padding(top = 28.dp, bottom = 8.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(14.dp)) {
+    Column(Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 8.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(14.dp)) {
         when (w.step) {
             Step.PASTE -> {
-                Pill("Click to paste", primary = true, modifier = Modifier.fillMaxWidth()) {
+                Pill("Paste a link", primary = true, modifier = Modifier.fillMaxWidth()) {
                     val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
                     val text = cm.primaryClip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.coerceToText(context)?.toString() ?: ""
                     w.pasteText(text)

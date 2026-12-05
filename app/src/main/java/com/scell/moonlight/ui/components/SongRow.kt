@@ -52,6 +52,7 @@ import kotlin.math.roundToInt
  * Swiping the row to the right slides it over an accent strip showing the queue icon; letting go past the
  * threshold adds the song to the queue ([onQueue]), and the row always springs back to rest.
  */
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
 fun SongRow(
     track: Track,
