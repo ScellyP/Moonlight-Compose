@@ -29,6 +29,7 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
@@ -55,9 +56,10 @@ fun SongRow(
     track: Track,
     isCurrent: Boolean,
     onClick: () -> Unit,
-    onMore: () -> Unit,
-    onQueue: () -> Unit,
+    onMore: (() -> Unit)?,
+    onQueue: (() -> Unit)?,
     modifier: Modifier = Modifier,
+    onRemove: (() -> Unit)? = null,
     tokens: List<String> = emptyList(),
     showCover: Boolean = false,
 ) {
@@ -67,15 +69,30 @@ fun SongRow(
     val offset = remember { Animatable(0f) }
     val threshold = with(density) { 96.dp.toPx() }
     val maxPull = with(density) { 140.dp.toPx() }
+    val lowest = if (onRemove != null) -maxPull else 0f
+    val highest = if (onQueue != null) maxPull else 0f
 
     Box(modifier.fillMaxWidth()) {
         // The strip that is uncovered as the row slides right.
         Box(
             Modifier
                 .matchParentSize()
-                .drawBehind { drawRect(tint.accent, size = Size(offset.value, size.height)) },
+                .drawBehind {
+                    if (offset.value > 0f) drawRect(tint.accent, size = Size(offset.value, size.height))
+                    else if (offset.value < 0f) drawRect(Color(0xFFE57373), topLeft = Offset(size.width + offset.value, 0f), size = Size(-offset.value, size.height))
+                },
             contentAlignment = Alignment.CenterStart,
         ) {
+            if (onRemove != null) Icon(
+                MoonIcons.Trash,
+                contentDescription = null,
+                tint = Color.White,
+                modifier = Modifier
+                    .align(Alignment.CenterEnd)
+                    .padding(end = 24.dp)
+                    .size(24.dp)
+                    .graphicsLayer { alpha = (-offset.value / threshold).coerceIn(0f, 1f) },
+            )
             Icon(
                 MoonIcons.QueueAdd,
                 contentDescription = null,
@@ -96,14 +113,15 @@ fun SongRow(
                     detectHorizontalDragGestures(
                         onDragEnd = {
                             scope.launch {
-                                if (offset.value >= threshold) onQueue()
+                                if (offset.value >= threshold) onQueue?.invoke()
+                                if (offset.value <= -threshold) onRemove?.invoke()
                                 offset.animateTo(0f, spring())
                             }
                         },
                         onDragCancel = { scope.launch { offset.animateTo(0f, spring()) } },
                         onHorizontalDrag = { change, dx ->
                             change.consume()
-                            scope.launch { offset.snapTo((offset.value + dx).coerceIn(0f, maxPull)) }
+                            scope.launch { offset.snapTo((offset.value + dx).coerceIn(lowest, highest)) }
                         },
                     )
                 }
@@ -137,12 +155,12 @@ fun SongRow(
             if (track.durationSec > 0) {
                 Text(formatDuration(track.durationSec), color = tint.muted, fontSize = 12.sp, modifier = Modifier.padding(horizontal = 8.dp))
             }
-            Box(
+            if (onMore != null) Box(
                 contentAlignment = Alignment.Center,
                 modifier = Modifier.size(44.dp).clickable(role = Role.Button, onClick = onMore),
             ) {
                 Icon(MoonIcons.More, contentDescription = "More options", tint = tint.muted, modifier = Modifier.size(24.dp))
-            }
+            } else Spacer(Modifier.width(12.dp))
         }
     }
 }
@@ -172,4 +190,40 @@ fun highlighted(text: String, tokens: List<String>, hit: androidx.compose.ui.gra
 fun formatDuration(seconds: Double): String {
     val total = seconds.toLong().coerceAtLeast(0)
     return "%d:%02d".format(total / 60, total % 60)
+}
+
+/** Wraps any list row: swiping it to the right adds the song to the queue ([onQueue]); the row springs back. */
+@Composable
+fun SwipeToQueue(onQueue: () -> Unit, modifier: Modifier = Modifier, content: @Composable () -> Unit) {
+    val tint = LocalTint.current
+    val density = LocalDensity.current
+    val scope = rememberCoroutineScope()
+    val offset = remember { Animatable(0f) }
+    val threshold = with(density) { 96.dp.toPx() }
+    val maxPull = with(density) { 140.dp.toPx() }
+    Box(modifier.fillMaxWidth()) {
+        Box(
+            Modifier.matchParentSize().drawBehind { drawRect(tint.accent, size = Size(offset.value, size.height)) },
+            contentAlignment = Alignment.CenterStart,
+        ) {
+            Icon(
+                MoonIcons.QueueAdd, contentDescription = null, tint = tint.accentInk,
+                modifier = Modifier.padding(start = 24.dp).size(24.dp)
+                    .graphicsLayer { alpha = (offset.value / threshold).coerceIn(0f, 1f) },
+            )
+        }
+        Box(
+            Modifier
+                .offset { IntOffset(offset.value.roundToInt(), 0) }
+                .fillMaxWidth()
+                .background(if (offset.value > 0f) tint.bg else Color.Transparent)
+                .pointerInput(Unit) {
+                    detectHorizontalDragGestures(
+                        onDragEnd = { scope.launch { if (offset.value >= threshold) onQueue(); offset.animateTo(0f, spring()) } },
+                        onDragCancel = { scope.launch { offset.animateTo(0f, spring()) } },
+                        onHorizontalDrag = { change, dx -> change.consume(); scope.launch { offset.snapTo((offset.value + dx).coerceIn(0f, maxPull)) } },
+                    )
+                },
+        ) { content() }
+    }
 }

@@ -72,6 +72,7 @@ fun NowPlayingScreen(onBack: () -> Unit) {
     val tint = LocalTint.current
     val track = state.currentTrack
     var showMore by remember { mutableStateOf(false) }
+    var showQueue by remember { mutableStateOf(false) }
 
     Column(Modifier.fillMaxSize().statusBarsPadding()) {
         // Top bar: back chevron, the list the song is playing from, and a spacer where "..." goes later.
@@ -93,7 +94,8 @@ fun NowPlayingScreen(onBack: () -> Unit) {
             )
             IconTap(MoonIcons.More, "More", tint.text) { showMore = true }
         }
-        if (showMore) PlayerSheet(onDismiss = { showMore = false })
+        if (showMore) PlayerSheet(onDismiss = { showMore = false }, onOpenQueue = { showMore = false; showQueue = true })
+        if (showQueue) com.scell.moonlight.ui.components.QueueSheet(onDismiss = { showQueue = false })
 
         Column(
             Modifier.widthIn(max = 440.dp).fillMaxWidth().align(Alignment.CenterHorizontally).padding(horizontal = 24.dp),

@@ -160,6 +160,9 @@ object YtStream {
         PlayerController.play(ids, start)
     }
 
+    /** "Add to Queue" for a YouTube Music result: it plays right after the current song. */
+    fun addNext(t: YtMusicBrowse.Track): Boolean = PlayerController.addNext(register(t).id)
+
     /** Plays [list] (YouTube Music results) from [index]; the rest of the list becomes the queue. */
     fun play(list: List<YtMusicBrowse.Track>, index: Int) {
         val ids = list.map { register(it).id }

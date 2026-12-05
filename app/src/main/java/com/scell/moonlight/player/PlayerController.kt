@@ -202,6 +202,14 @@ object PlayerController {
         return ok
     }
 
+    /** Removes a song from the queue (not the one playing). */
+    fun removeFromQueue(id: String): Boolean {
+        val ok = queue.remove(id)
+        publishQueue()
+        prefetchAhead()
+        return ok
+    }
+
     // ---- internals --------------------------------------------------------------------------------
 
     private fun load(id: String) {

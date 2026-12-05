@@ -36,7 +36,7 @@ import com.scell.moonlight.ui.theme.LocalTint
 /** The "..." sheet of Now playing: the sleep timer and A-B repeat. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun PlayerSheet(onDismiss: () -> Unit) {
+fun PlayerSheet(onDismiss: () -> Unit, onOpenQueue: () -> Unit = {}) {
     val tint = LocalTint.current
     val state = PlayerController.state
     ModalBottomSheet(
@@ -46,6 +46,14 @@ fun PlayerSheet(onDismiss: () -> Unit) {
         contentColor = tint.text,
     ) {
         Column(Modifier.navigationBarsPadding().padding(bottom = 16.dp)) {
+            Row(
+                Modifier.fillMaxWidth().height(56.dp).clickable(role = Role.Button, onClick = onOpenQueue).padding(horizontal = 20.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(MoonIcons.QueueAdd, null, tint = tint.text, modifier = Modifier.size(24.dp))
+                Text("Queue", color = tint.text, fontSize = 16.sp, modifier = Modifier.padding(start = 18.dp).weight(1f))
+                Text("${state.queueSize} songs", color = tint.muted, fontSize = 14.sp)
+            }
             Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                 Icon(MoonIcons.MoonMusic, null, tint = tint.text, modifier = Modifier.size(24.dp))
                 Text("Sleep timer", color = tint.text, fontSize = 16.sp, modifier = Modifier.padding(start = 18.dp).weight(1f))

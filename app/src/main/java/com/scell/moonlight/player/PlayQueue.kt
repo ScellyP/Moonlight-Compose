@@ -170,6 +170,18 @@ class PlayQueue(private val random: Random = Random()) {
         return true
     }
 
+    /** Takes [id] out of the queue (swipe in the queue list). The current song cannot be removed. */
+    fun remove(id: String): Boolean {
+        val i = order.indexOf(id)
+        if (i == -1 || i == index) return false
+        val m = order.toMutableList()
+        m.removeAt(i)
+        if (i < index) index--
+        order = m
+        original = original - id
+        return true
+    }
+
     /** Re-orders the queue by hand. [newIds] must hold exactly the songs of the queue; the current song stays current. */
     fun setOrder(newIds: List<String>): Boolean {
         if (newIds.size != order.size || newIds.sorted() != order.sorted()) return false

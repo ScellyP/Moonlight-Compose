@@ -78,9 +78,13 @@ private fun Thumb(url: String?, size: Int, round: Boolean, letter: String) {
 
 @Composable
 private fun TrackLine(
-    t: YtMusicBrowse.Track, checked: Boolean?, onClick: () -> Unit, onDownload: (() -> Unit)?,
+    t: YtMusicBrowse.Track, checked: Boolean?, onClick: () -> Unit, onDownload: (() -> Unit)?, onQueue: (() -> Unit)? = null,
 ) {
     val tint = LocalTint.current
+    if (onQueue != null) {
+        com.scell.moonlight.ui.components.SwipeToQueue(onQueue) { TrackLine(t, checked, onClick, onDownload) }
+        return
+    }
     Row(
         Modifier.fillMaxWidth().height(60.dp).clip(RoundedCornerShape(8.dp)).clickable(role = Role.Button, onClick = onClick).padding(vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -155,7 +159,14 @@ fun LazyListScope.ytmSearch(
             if (data.tracks.isNotEmpty()) {
                 sectionTitle("ytm-songs-h", "Songs (${data.tracks.size})")
                 itemsIndexed(data.tracks, key = { i, t -> "ytm-tr-$i-" + t.videoId }) { i, t ->
-                    TrackLine(t, null, onClick = { com.scell.moonlight.player.YtStream.play(data.tracks, i) }, onDownload = { onDownload(t) })
+                    val ctx = androidx.compose.ui.platform.LocalContext.current
+                    TrackLine(
+                        t, null, onClick = { com.scell.moonlight.player.YtStream.play(data.tracks, i) }, onDownload = { onDownload(t) },
+                        onQueue = {
+                            val added = com.scell.moonlight.player.YtStream.addNext(t)
+                            android.widget.Toast.makeText(ctx, if (added) "Added to queue" else "This song is playing now", android.widget.Toast.LENGTH_SHORT).show()
+                        },
+                    )
                 }
             }
         }
