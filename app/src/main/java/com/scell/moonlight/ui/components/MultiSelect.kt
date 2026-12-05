@@ -38,47 +38,56 @@ import androidx.compose.ui.unit.sp
 import com.scell.moonlight.ui.icons.MoonIcons
 import com.scell.moonlight.ui.theme.LocalTint
 
-/** The bar at the bottom of a song list while songs are selected: what can be done with them together. */
+/** What the selection bar shows and does; set by the song list, drawn by the bottom bar in place of the mini player. */
+class SelectionActions(
+    val count: Int,
+    val inPlaylist: Boolean,
+    val onAddToPlaylist: () -> Unit,
+    val onMove: () -> Unit,
+    val onQueue: () -> Unit,
+    val onDelete: () -> Unit,
+    val onClose: () -> Unit,
+)
+
+object SelectionHost {
+    var active by mutableStateOf<SelectionActions?>(null)
+}
+
+/** The bar that takes the mini player's place (just above the dock) while songs are selected. */
 @Composable
-fun SelectionBar(
-    count: Int,
-    inPlaylist: Boolean,
-    onAddToPlaylist: () -> Unit,
-    onMove: () -> Unit,
-    onQueue: () -> Unit,
-    onDelete: () -> Unit,
-    onClose: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
+fun SelectionBar(a: SelectionActions, modifier: Modifier = Modifier) {
     val tint = LocalTint.current
     Column(
-        modifier.fillMaxWidth().padding(horizontal = 12.dp)
-            .background(lerp(tint.bg, tint.text, 0.14f), RoundedCornerShape(12.dp))
-            .padding(horizontal = 14.dp, vertical = 10.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
+        modifier.fillMaxWidth().background(lerp(tint.bg, tint.text, 0.10f)).padding(horizontal = 16.dp, vertical = 10.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("$count selected", color = tint.text, fontSize = 15.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+            Text(
+                if (a.count == 1) "1 song selected" else "${a.count} songs selected",
+                color = tint.text, fontSize = 15.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f),
+            )
             Icon(
-                MoonIcons.Close, "Clear selection", tint = tint.text,
-                modifier = Modifier.size(24.dp).clickable(role = Role.Button, onClick = onClose),
+                MoonIcons.Close, "Clear selection", tint = tint.muted,
+                modifier = Modifier.size(22.dp).clickable(role = Role.Button, onClick = a.onClose),
             )
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Pill("Playlist", tint.text.copy(alpha = 0.12f), tint.text, onAddToPlaylist)
-            if (inPlaylist) Pill("Move", tint.text.copy(alpha = 0.12f), tint.text, onMove)
-            Pill("Queue", tint.text.copy(alpha = 0.12f), tint.text, onQueue)
-            Pill("Delete", Color(0xFFE57373).copy(alpha = 0.22f), Color(0xFFE57373), onDelete)
+            val neutral = tint.text.copy(alpha = 0.10f)
+            Pill("Playlist", neutral, tint.text, a.onAddToPlaylist, Modifier.weight(1f))
+            if (a.inPlaylist) Pill("Move", neutral, tint.text, a.onMove, Modifier.weight(1f))
+            Pill("Queue", neutral, tint.text, a.onQueue, Modifier.weight(1f))
+            Pill("Delete", Color(0xFFE57373).copy(alpha = 0.16f), Color(0xFFE57373), a.onDelete, Modifier.weight(1f))
         }
     }
 }
 
 @Composable
-private fun Pill(label: String, bg: Color, fg: Color, onClick: () -> Unit) {
+private fun Pill(label: String, bg: Color, fg: Color, onClick: () -> Unit, modifier: Modifier = Modifier) {
     Text(
-        label, color = fg, fontSize = 14.sp, fontWeight = FontWeight.SemiBold,
-        modifier = Modifier.background(bg, RoundedCornerShape(50)).clickable(role = Role.Button, onClick = onClick)
-            .padding(horizontal = 16.dp, vertical = 8.dp),
+        label, color = fg, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false,
+        textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+        modifier = modifier.background(bg, RoundedCornerShape(50)).clickable(role = Role.Button, onClick = onClick)
+            .padding(vertical = 9.dp),
     )
 }
 

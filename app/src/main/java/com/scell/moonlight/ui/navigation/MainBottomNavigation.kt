@@ -64,7 +64,11 @@ fun BottomChrome(navController: NavHostController, modifier: Modifier = Modifier
         )
         // The bar itself is nearly solid, like the page's dock, so list text never shows through the labels.
         Column(Modifier.fillMaxWidth().background(tint.bg.copy(alpha = 1f)).navigationBarsPadding()) {
-            AnimatedVisibility(
+            val selection = com.scell.moonlight.ui.components.SelectionHost.active
+            if (selection != null) {
+                // Songs are selected: the action bar takes the mini player's place.
+                com.scell.moonlight.ui.components.SelectionBar(selection)
+            } else AnimatedVisibility(
                 visible = state.currentTrack != null && current != Routes.NowPlaying.route,
                 enter = fadeIn(tween(100)),
                 exit = fadeOut(tween(100)),

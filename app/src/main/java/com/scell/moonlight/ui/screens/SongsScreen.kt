@@ -215,21 +215,24 @@ fun SongsScreen(onBack: () -> Unit, vm: PlayerViewModel = activityViewModel()) {
             }
         }
     }
-    if (picked.isNotEmpty()) com.scell.moonlight.ui.components.SelectionBar(
-        count = picked.size,
-        inPlaylist = listName != null && !PlayerViewModel.isVirtual(listName),
-        onAddToPlaylist = { pickSheet = "add" },
-        onMove = { pickSheet = "move" },
-        onQueue = {
-            val ids = selectedTracks.map { it.id }
-            ids.asReversed().forEach { PlayerController.addNext(it) }       // keeps their order after the playing song
-            Toast.makeText(context, "Added ${ids.size} songs to queue", Toast.LENGTH_SHORT).show()
-            picked = emptySet()
-        },
-        onDelete = { confirmDelete = true },
-        onClose = { picked = emptySet() },
-        modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = LocalBottomChromeHeight.current + 8.dp),
-    )
+    // The bar is drawn by the bottom bar, in the mini player's place; this just keeps it up to date.
+    androidx.compose.runtime.SideEffect {
+        com.scell.moonlight.ui.components.SelectionHost.active = if (picked.isEmpty()) null else com.scell.moonlight.ui.components.SelectionActions(
+            count = picked.size,
+            inPlaylist = listName != null && !PlayerViewModel.isVirtual(listName),
+            onAddToPlaylist = { pickSheet = "add" },
+            onMove = { pickSheet = "move" },
+            onQueue = {
+                val ids = selectedTracks.map { it.id }
+                ids.asReversed().forEach { PlayerController.addNext(it) }       // keeps their order after the playing song
+                Toast.makeText(context, "Added ${ids.size} songs to queue", Toast.LENGTH_SHORT).show()
+                picked = emptySet()
+            },
+            onDelete = { confirmDelete = true },
+            onClose = { picked = emptySet() },
+        )
+    }
+    androidx.compose.runtime.DisposableEffect(Unit) { onDispose { com.scell.moonlight.ui.components.SelectionHost.active = null } }
     }
 
     pickSheet?.let { mode ->
