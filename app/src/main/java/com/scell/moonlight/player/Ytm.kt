@@ -41,6 +41,9 @@ object Ytm {
     suspend fun sectionTracks(context: Context, id: String, continuation: String?, params: String?): YtMusicBrowse.TracksPage =
         io { YtMusicBrowse.sectionTracks(id, continuation, auth(context), params) }
 
+    suspend fun homeShelves(context: Context): List<YtMusicBrowse.Shelf> =
+        io { YtMusicBrowse.homeShelves(auth(context)) }
+
     /** Starts a download batch (progress notification and the Download tab). [folder] is only the batch's title. */
     fun download(context: Context, tracks: List<YtMusicBrowse.Track>, folder: String): Boolean {
         val array = JSONArray()

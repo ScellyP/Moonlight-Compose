@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.Canvas
@@ -26,7 +27,9 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -45,6 +48,10 @@ import androidx.compose.ui.unit.sp
 import com.scell.moonlight.player.AppSettings
 import com.scell.moonlight.player.MoonPhase
 import com.scell.moonlight.player.SongMemory
+import com.scell.moonlight.player.YtAccount
+import com.scell.moonlight.player.YtHome
+import com.scell.moonlight.player.YtStream
+import com.scell.moonlight.ui.components.UrlImage
 import com.scell.moonlight.player.PlayerViewModel
 import com.scell.moonlight.ui.activityViewModel
 import com.scell.moonlight.ui.components.TrackCover
@@ -76,6 +83,8 @@ fun HomeScreen(onOpenList: (String?) -> Unit, onOpenSettings: () -> Unit, vm: Pl
     val tracks by vm.tracks.collectAsState()
     val scanning by vm.scanning.collectAsState()
     val moon = remember { MoonPhase.now() }
+    val appContext = LocalContext.current.applicationContext
+    LaunchedEffect(YtAccount.status) { YtHome.load(appContext) }
     val likedIds by SongMemory.liked.collectAsState()
     val recentIds by SongMemory.recent.collectAsState()
     val byId = remember(tracks) { tracks.associateBy { it.id } }
@@ -156,6 +165,25 @@ fun HomeScreen(onOpenList: (String?) -> Unit, onOpenSettings: () -> Unit, vm: Pl
                 }
                 if (recentSongs.isNotEmpty()) {
                     item { Card(HomeList(PlayerViewModel.RECENT, "Recently played", recentSongs.size, recentSongs.first().id), "${recentSongs.size} ${if (recentSongs.size == 1) "song" else "songs"}") { onOpenList(PlayerViewModel.RECENT) } }
+                }
+            }
+        }
+        for ((si, shelf) in YtHome.shelves.withIndex()) {
+            item(key = "ytm-h-$si") { ShelfTitle(shelf.title) }
+            item(key = "ytm-$si") {
+                LazyRow(contentPadding = PaddingValues(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    itemsIndexed(shelf.tracks, key = { i, t -> "$i-" + t.videoId }) { i, t ->
+                        Column(Modifier.width(138.dp).clickable(role = Role.Button) { YtStream.play(shelf.tracks, i) }) {
+                            Box(Modifier.size(138.dp).clip(RoundedCornerShape(6.dp)).background(tint.text.copy(alpha = 0.12f)), contentAlignment = Alignment.Center) {
+                                UrlImage(t.coverUrl, Modifier.fillMaxSize()) {
+                                    Icon(MoonIcons.MoonMusic, null, tint = tint.muted, modifier = Modifier.size(52.dp))
+                                }
+                            }
+                            Spacer(Modifier.height(8.dp))
+                            Text(t.title, color = tint.text, fontSize = 14.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(t.artist, color = tint.muted, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
+                    }
                 }
             }
         }

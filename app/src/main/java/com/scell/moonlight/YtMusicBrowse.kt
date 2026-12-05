@@ -122,6 +122,43 @@ object YtMusicBrowse {
         return parseSections(response)
     }
 
+    /** One row of recommendations on YouTube Music's home page ("Quick picks", "Listen again", ...). */
+    data class Shelf(val title: String, val tracks: List<Track>)
+
+    /**
+     * YouTube Music's home page: the shelves that hold playable songs. Personalised when [auth] is a signed-in session,
+     * otherwise the general picks. Albums, playlists and artists in the shelves are left out.
+     */
+    fun homeShelves(auth: YtMusicAuth.Result.Success? = null): List<Shelf> {
+        val payload = """{"context":{"client":{"clientName":"WEB_REMIX","clientVersion":"1.20240101.01.00","hl":"en","gl":"US"}},"browseId":"FEmusic_home"}"""
+        val root = JsonParser.parse(postJson(BROWSE_URL, payload, auth?.headers)) as? Map<*, *> ?: return emptyList()
+        val contents = root.obj("contents")?.obj("singleColumnBrowseResultsRenderer")?.list("tabs")
+            .let { (it?.firstOrNull() as? Map<*, *>) }
+            ?.obj("tabRenderer")?.obj("content")?.obj("sectionListRenderer")?.list("contents") ?: return emptyList()
+        val shelves = mutableListOf<Shelf>()
+        for (c in contents) {
+            val carousel = (c as? Map<*, *>)?.obj("musicCarouselShelfRenderer") ?: continue
+            val title = carousel.obj("header")?.obj("musicCarouselShelfBasicHeaderRenderer")?.obj("title")?.allRunsText() ?: continue
+            val tracks = carousel.list("contents").mapNotNull { item ->
+                val m = item as? Map<*, *>
+                parseTrackItem(m) ?: parseTwoRowSong(m?.obj("musicTwoRowItemRenderer"))
+            }.distinctBy { it.videoId }
+            if (tracks.isNotEmpty()) shelves.add(Shelf(title, tracks))
+        }
+        return shelves
+    }
+
+    /** The square cards of the home page: only the ones that open a song or video (a watch endpoint). */
+    private fun parseTwoRowSong(item: Map<*, *>?): Track? {
+        item ?: return null
+        val videoId = item.obj("navigationEndpoint")?.obj("watchEndpoint")?.str("videoId")?.takeIf { it.isNotBlank() } ?: return null
+        val title = item.obj("title")?.allRunsText() ?: return null
+        val parts = item.obj("subtitle")?.list("runs")?.mapNotNull { (it as? Map<*, *>)?.str("text") }
+            ?.map { it.trim() }?.filter { it.isNotEmpty() && it != "•" && it != "Song" && it != "Video" } ?: emptyList()
+        val cover = (item.obj("thumbnailRenderer")?.obj("musicThumbnailRenderer")?.obj("thumbnail")?.list("thumbnails")?.lastOrNull() as? Map<*, *>)?.str("url")
+        return Track(title = title, artist = parts.firstOrNull() ?: "Unknown", album = null, duration = null, videoId = videoId, coverUrl = cover)
+    }
+
     /** Loads tracks (or albums/singles) for a given section/playlist/album ID or continuation token. */
     fun sectionTracks(
         sectionId: String,
