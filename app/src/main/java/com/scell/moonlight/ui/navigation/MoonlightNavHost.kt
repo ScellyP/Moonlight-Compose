@@ -41,8 +41,10 @@ fun MoonlightNavHost(navController: NavHostController, modifier: Modifier = Modi
                     navController.navigateToTab(Routes.Songs)
                 },
                 onOpenSettings = { navController.navigate(Routes.Settings.route) { launchSingleTop = true } },
+                onOpenPodcasts = { navController.navigate("podcasts") { launchSingleTop = true } },
             )
         }
+        composable("podcasts") { com.scell.moonlight.ui.screens.PodcastsScreen(onBack = { navController.popBackStack() }) }
         composable(Routes.Songs.route) { SongsScreen(onBack = { navController.navigateToTab(Routes.Home) }) }
         composable(Routes.Search.route) {
             val vm = activityViewModel()

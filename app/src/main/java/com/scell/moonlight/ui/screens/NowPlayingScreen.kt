@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
@@ -47,6 +48,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.scell.moonlight.player.ArtworkLoader
@@ -231,10 +233,12 @@ private fun CoverPager(modifier: Modifier = Modifier) {
         modifier = modifier.fillMaxWidth().aspectRatio(1f),
     ) { page ->
         val id = ids.getOrNull(page)
+        val context = androidx.compose.ui.platform.LocalContext.current
         Box(
             contentAlignment = Alignment.Center,
             modifier = Modifier
                 .fillMaxSize()
+                .androidxPointerDoubleTap { openOnYouTube(context) }
                 .shadow(14.dp, RoundedCornerShape(2.dp))
                 .clip(RoundedCornerShape(2.dp))
                 .background(tint.text.copy(alpha = 0.12f)),
@@ -289,4 +293,27 @@ private fun TransportButton(
 private fun formatTime(ms: Long): String {
     val total = (ms / 1000).coerceAtLeast(0)
     return "%d:%02d".format(total / 60, total % 60)
+}
+
+/** Double tap on the cover: [action] runs (the page of the playing video on YouTube, 3 seconds before where it is now). */
+private fun Modifier.androidxPointerDoubleTap(action: () -> Unit): Modifier =
+    this.pointerInput(Unit) { detectTapGestures(onDoubleTap = { action() }) }
+
+/** Opens the playing song or episode on YouTube at (position - 3 s). Says so when it has no YouTube page. */
+private fun openOnYouTube(context: android.content.Context) {
+    val track = PlayerController.state.currentTrack ?: return
+    val at = (PlayerController.state.positionMs / 1000 - 3).coerceAtLeast(0)
+    val main = android.os.Handler(android.os.Looper.getMainLooper())
+    Thread {
+        val videoId = com.scell.moonlight.player.PodcastHub.videoIdOf(track.id) ?: try { com.scell.moonlight.player.YtSync.videoIdFor(track) } catch (e: Exception) { null }
+        main.post {
+            if (videoId == null) {
+                android.widget.Toast.makeText(context, "This song has no YouTube page", android.widget.Toast.LENGTH_SHORT).show()
+            } else {
+                val uri = android.net.Uri.parse("https://www.youtube.com/watch?v=$videoId&t=${at}s")
+                try { context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, uri).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) }
+                catch (e: Exception) { android.widget.Toast.makeText(context, "Could not open YouTube", android.widget.Toast.LENGTH_SHORT).show() }
+            }
+        }
+    }.start()
 }

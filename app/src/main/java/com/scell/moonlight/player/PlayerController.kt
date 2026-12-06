@@ -45,7 +45,7 @@ object PlayerController {
     private var saveTick = 0
 
     /** A library song or a YouTube Music one. */
-    private fun find(id: String): Track? = tracksById[id] ?: YtStream.track(id)
+    private fun find(id: String): Track? = tracksById[id] ?: YtStream.track(id) ?: PodcastHub.track(id)
     private var tracksByUri: Map<String, Track> = emptyMap()
     private var loadToken = 0
     private var lastShuffleStart = 0L
@@ -143,6 +143,13 @@ object PlayerController {
         queue.buildFrom(ids, startId)
         if (!queue.shuffle) queue.jumpTo(startId)
         queue.current?.let { load(it) }
+    }
+
+    /** Plays [startId] (not in the library: a podcast episode, say) starting [ms] into it. */
+    fun playFrom(ids: List<String>, startId: String, ms: Long) {
+        resumeFor = startId to ms
+        PodcastHub.played(startId)
+        play(ids, startId)
     }
 
     /** Plays YouTube Music songs ([ids] are "yt:..." ids) straight from the network, from [startId] on. */
@@ -448,6 +455,7 @@ object PlayerController {
         (p.getString(key, "") ?: "").split('\n').filter { it.isNotEmpty() }
 
     private fun onEnded() {
+        state.currentTrack?.id?.let { PodcastHub.finish(it) }
         if (SleepTimer.minutes == SleepTimer.END_OF_TRACK) { SleepTimer.clear(); return }     // sleep timer: this was that song
         val id = queue.advance() ?: return       // end of queue with repeat off: stay stopped
         load(id)
@@ -462,7 +470,7 @@ object PlayerController {
             applySleepTimer(c)
             applyLoop(c)
             maybeCrossfade(c, if (d > 0) d else state.durationMs)
-            if (++saveTick >= 16) { saveTick = 0; saveResume() }
+            if (++saveTick >= 16) { saveTick = 0; saveResume(); state.currentTrack?.id?.let { PodcastHub.progress(it, state.positionMs, state.durationMs) } }
             if (state.isPlaying) handler.postDelayed(this, 300)
         }
     }

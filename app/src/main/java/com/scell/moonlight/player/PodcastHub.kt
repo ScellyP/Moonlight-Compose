@@ -1,0 +1,194 @@
+package com.scell.moonlight.player
+
+import android.content.Context
+import android.os.Handler
+import android.os.Looper
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import com.scell.moonlight.PodcastManager
+import org.json.JSONObject
+import java.io.File
+import java.util.concurrent.ConcurrentHashMap
+
+/**
+ * Podcasts on the native side: the classic [PodcastManager] does the work (following channels, looking for new
+ * videos, downloading episodes as mp3); this object shows its state to Compose and plays episodes.
+ *
+ * Listened episodes are hidden. Each channel has a stack of listened video ids (newest on top, at most [STACK_LIMIT]):
+ * an episode that was played to its end is pushed on it, and when the stack is full the oldest entries fall off the
+ * bottom. A channel shows at most [SHOWN] episodes at a time: the newest ones that are not on its stack.
+ */
+object PodcastHub {
+    const val SHOWN = 3
+    private const val STACK_LIMIT = 60
+
+    class Episode(
+        val videoId: String, val title: String, val published: Long, val state: String,
+        val path: String, val positionSec: Int, val durationSec: Int, val message: String,
+    )
+
+    class Channel(
+        val id: String, val name: String, val notify: Boolean, val auto: Boolean, val wifi: Boolean,
+        val shown: List<Episode>, val hidden: Int,
+    )
+
+    var channels by mutableStateOf<List<Channel>>(emptyList())
+        private set
+    var busy by mutableStateOf(false)
+        private set
+    var message by mutableStateOf("")
+        private set
+
+    private var app: Context? = null
+    private val main = Handler(Looper.getMainLooper())
+    private val byPath = ConcurrentHashMap<String, Pair<String, Episode>>()      // episode file -> (channel name, episode)
+    private val finished = java.util.Collections.synchronizedSet(HashSet<String>())
+
+    private fun manager(): PodcastManager = PodcastManager.get(app!!)
+    private fun prefs() = app!!.getSharedPreferences("podcast_listened", Context.MODE_PRIVATE)
+
+    fun init(context: Context) {
+        if (app != null) return
+        app = context.applicationContext
+        manager().pageEvents = { _, _ -> main.post { refresh() } }
+        refresh()
+    }
+
+    // ---- listened stack ---------------------------------------------------------------------------
+
+    private fun stackOf(channelId: String): List<String> =
+        (prefs().getString("L_$channelId", "") ?: "").split('\n').filter { it.isNotEmpty() }
+
+    /** Pushes a listened episode on the channel's stack; the oldest entries beyond the limit are dropped. */
+    fun markListened(channelId: String, videoId: String) {
+        val st = stackOf(channelId).filter { it != videoId } + videoId
+        prefs().edit().putString("L_$channelId", st.takeLast(STACK_LIMIT).joinToString("\n")).apply()
+        refresh()
+    }
+
+    // ---- state ------------------------------------------------------------------------------------
+
+    fun refresh() {
+        val ctx = app ?: return
+        Thread {
+            val list = try { parse(manager().listJson()) } catch (e: Exception) { emptyList() }
+            main.post { channels = list }
+        }.start()
+    }
+
+    private fun parse(json: String): List<Channel> {
+        val root = JSONObject(json).optJSONArray("channels") ?: return emptyList()
+        val out = ArrayList<Channel>()
+        for (i in 0 until root.length()) {
+            val c = root.optJSONObject(i) ?: continue
+            val id = c.optString("id")
+            val listened = stackOf(id).toSet()
+            val eps = c.optJSONArray("eps")
+            val all = ArrayList<Episode>()
+            if (eps != null) for (k in 0 until eps.length()) {
+                val e = eps.optJSONObject(k) ?: continue
+                all.add(
+                    Episode(
+                        e.optString("v"), e.optString("t"), e.optLong("p"), e.optString("s"), e.optString("path"),
+                        e.optInt("pos", 0), e.optInt("d", 0), e.optString("m"),
+                    ).also { ep -> if (ep.path.isNotEmpty()) byPath[ep.path] = c.optString("name") to ep },
+                )
+            }
+            val unheard = all.filter { it.videoId !in listened }.sortedByDescending { it.published }
+            out.add(
+                Channel(
+                    id, c.optString("name"), c.optBoolean("notify"), c.optBoolean("auto"), c.optBoolean("wifi", true),
+                    unheard.take(SHOWN), all.size - unheard.size,
+                ),
+            )
+        }
+        return out
+    }
+
+    // ---- actions ----------------------------------------------------------------------------------
+
+    fun add(input: String) {
+        if (busy || input.isBlank()) return
+        manager().setEnabled(true)
+        busy = true; message = "Adding the channel..."
+        Thread {
+            val err = try { manager().addChannel(input) } catch (e: Exception) { "Could not add that channel." }
+            main.post { busy = false; message = err ?: "Channel added."; refresh() }
+        }.start()
+    }
+
+    fun checkNow() {
+        if (busy) return
+        manager().setEnabled(true)
+        busy = true; message = "Looking for new episodes..."
+        Thread {
+            val n = try { manager().checkAll() } catch (e: Exception) { -1 }
+            main.post {
+                busy = false
+                message = when { n < 0 -> "The check failed. Try again later."; n == 0 -> "No new episodes."; n == 1 -> "1 new episode."; else -> "$n new episodes." }
+                refresh()
+            }
+        }.start()
+    }
+
+    fun remove(channelId: String) { Thread { manager().removeChannel(channelId); main.post { refresh() } }.start() }
+    fun download(channelId: String, videoId: String) { Thread { manager().download(channelId, videoId); main.post { refresh() } }.start() }
+    fun setAuto(channelId: String, on: Boolean) { Thread { manager().setAutoDownload(channelId, on); main.post { refresh() } }.start() }
+    fun setNotify(channelId: String, on: Boolean) { Thread { manager().setNotify(channelId, on); main.post { refresh() } }.start() }
+
+    /** Plays a downloaded episode, from where it was left. */
+    fun play(channelName: String, ep: Episode) {
+        val t = trackFor(channelName, ep)
+        PlayerController.playFrom(listOf(t.id), t.id, ep.positionSec * 1000L)
+    }
+
+    private fun trackFor(channelName: String, ep: Episode) = Track(
+        id = ep.path, uri = "file://" + ep.path, ref = "", title = ep.title, artist = channelName, album = "Podcast",
+        durationSec = ep.durationSec.toDouble(), playlists = emptyList(),
+    ).also { tracks[it.id] = it; byPath[ep.path] = channelName to ep }
+
+    private val tracks = ConcurrentHashMap<String, Track>()
+
+    /** The episode behind a track id (its file path), or null when it is not a podcast episode. */
+    fun track(id: String): Track? = tracks[id]
+    fun isEpisode(id: String?) = id != null && id.startsWith(PodcastManager.PODCAST_DIR)
+    fun videoIdOf(id: String): String? = byPath[id]?.second?.videoId?.ifEmpty { null }
+
+    /** Called every few seconds while a track plays: saves the place in an episode and notices that it was finished. */
+    fun progress(id: String, positionMs: Long, durationMs: Long) {
+        if (!isEpisode(id) || app == null) return
+        val pos = (positionMs / 1000).toInt(); val dur = (durationMs / 1000).toInt()
+        Thread { try { manager().saveProgress(id, pos, dur) } catch (e: Exception) { /* next time */ } }.start()
+        if (durationMs > 0 && positionMs >= durationMs - 5000) finish(id)
+    }
+
+    /** The episode was played to its end: it is hidden from now on. */
+    fun finish(id: String) {
+        if (!isEpisode(id) || app == null || !finished.add(id)) return
+        val ep = byPath[id]?.second
+        Thread {
+            try { manager().markFinished(id) } catch (e: Exception) { /* the stack below still hides it */ }
+            main.post {
+                // Find the channel by the episode's video id.
+                if (ep != null) {
+                    val chan = ownerOf(ep.videoId)
+                    if (chan != null) markListened(chan, ep.videoId)
+                }
+            }
+        }.start()
+    }
+
+    private fun ownerOf(videoId: String): String? {
+        val json = try { JSONObject(manager().listJson()).optJSONArray("channels") } catch (e: Exception) { null } ?: return null
+        for (i in 0 until json.length()) {
+            val c = json.optJSONObject(i) ?: continue
+            val eps = c.optJSONArray("eps") ?: continue
+            for (k in 0 until eps.length()) if (eps.optJSONObject(k)?.optString("v") == videoId) return c.optString("id")
+        }
+        return null
+    }
+
+    /** Playing again after "finished": it may be listened to anew, and counts as finished again at its end. */
+    fun played(id: String) { finished.remove(id) }
+}

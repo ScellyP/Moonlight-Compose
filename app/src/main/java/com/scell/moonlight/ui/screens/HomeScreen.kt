@@ -55,6 +55,7 @@ import com.scell.moonlight.ui.components.UrlImage
 import com.scell.moonlight.player.PlayerViewModel
 import com.scell.moonlight.ui.activityViewModel
 import com.scell.moonlight.player.PlaylistCoverStore
+import com.scell.moonlight.player.PodcastHub
 import com.scell.moonlight.ui.components.TrackCover
 import com.scell.moonlight.ui.icons.MoonIcons
 import com.scell.moonlight.ui.navigation.LocalBottomChromeHeight
@@ -79,7 +80,7 @@ private fun greeting(): String = when (Calendar.getInstance().get(Calendar.HOUR_
  * podcasts over; "Made for you" holds All songs, Liked and Recently played.
  */
 @Composable
-fun HomeScreen(onOpenList: (String?) -> Unit, onOpenSettings: () -> Unit, vm: PlayerViewModel = activityViewModel()) {
+fun HomeScreen(onOpenList: (String?) -> Unit, onOpenSettings: () -> Unit, onOpenPodcasts: () -> Unit = {}, vm: PlayerViewModel = activityViewModel()) {
     val tint = LocalTint.current
     val tracks by vm.tracks.collectAsState()
     val scanning by vm.scanning.collectAsState()
@@ -167,6 +168,20 @@ fun HomeScreen(onOpenList: (String?) -> Unit, onOpenSettings: () -> Unit, vm: Pl
                     items(lists, key = { it.name ?: "" }) { l ->
                         Card(l, if (l.count == 0) "No songs yet" else "${l.count} ${if (l.count == 1) "song" else "songs"}") { onOpenList(l.name) }
                     }
+                }
+            }
+        }
+        item(key = "podcasts") {
+            Row(
+                Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 6.dp).clickable(role = Role.Button, onClick = onOpenPodcasts).padding(vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(MoonIcons.Headphones, null, tint = tint.text, modifier = Modifier.size(26.dp))
+                Spacer(Modifier.width(14.dp))
+                Column {
+                    Text("Podcasts", color = tint.text, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+                    val n = PodcastHub.channels.sumOf { it.shown.size }
+                    Text(if (n == 0) "Follow YouTube channels" else "$n to listen to", color = tint.muted, fontSize = 13.sp)
                 }
             }
         }
