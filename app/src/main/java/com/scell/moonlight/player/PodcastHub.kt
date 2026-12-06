@@ -71,10 +71,36 @@ object PodcastHub {
 
     fun refresh() {
         val ctx = app ?: return
+        val playing = PlayerController.state.currentTrack?.id
         Thread {
-            val list = try { parse(manager().listJson()) } catch (e: Exception) { emptyList() }
+            val json = try { manager().listJson() } catch (e: Exception) { "" }
+            val list = try { parse(json) } catch (e: Exception) { emptyList() }
+            sweepListened(json, playing)
             main.post { channels = list }
         }.start()
+    }
+
+    /**
+     * A listened episode that is still downloaded is deleted (it left the list, so the file would only take room).
+     * The one playing right now is left until playback has moved on; the next refresh deletes it.
+     */
+    private fun sweepListened(json: String, playing: String?) {
+        try {
+            val root = JSONObject(json).optJSONArray("channels") ?: return
+            for (i in 0 until root.length()) {
+                val c = root.optJSONObject(i) ?: continue
+                val id = c.optString("id")
+                val listened = stackOf(id).toSet()
+                if (listened.isEmpty()) continue
+                val eps = c.optJSONArray("eps") ?: continue
+                for (k in 0 until eps.length()) {
+                    val e = eps.optJSONObject(k) ?: continue
+                    if (e.optString("s") != "done" || e.optString("v") !in listened) continue
+                    if (e.optString("path") == playing) continue
+                    manager().deleteEpisode(id, e.optString("v"))
+                }
+            }
+        } catch (e: Exception) { /* the next refresh tries again */ }
     }
 
     private fun parse(json: String): List<Channel> {
@@ -202,6 +228,7 @@ object PodcastHub {
     /** The episode was played to its end: it is hidden from now on. */
     fun finish(id: String) {
         if (!isEpisode(id) || app == null || !finished.add(id)) return
+        main.postDelayed({ refresh() }, 15000)    // once playback has moved on, the finished download is deleted
         val ep = byPath[id]?.second
         Thread {
             try { manager().markFinished(id) } catch (e: Exception) { /* the stack below still hides it */ }
