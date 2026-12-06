@@ -20,7 +20,13 @@ object ArtworkLoader {
         if (path.startsWith(PodcastHub.IMAGE_PREFIX)) return PodcastHub.imageBytes(path)
         cache.get(path)?.let { return it }
         if (path in withoutArt) return null
-        val bytes = read(path)
+        var bytes = read(path)
+        if (bytes == null && PodcastHub.isEpisode(path)) {
+            // A podcast episode has no cover inside its file: its video's thumbnail is the picture (and may still be on its way).
+            bytes = PodcastHub.videoIdOf(path)?.let { PodcastHub.imageBytes(PodcastHub.imageId("v:$it")) }
+            if (bytes != null) cache.put(path, bytes)
+            return bytes
+        }
         if (bytes != null) cache.put(path, bytes) else withoutArt.add(path)
         return bytes
     }

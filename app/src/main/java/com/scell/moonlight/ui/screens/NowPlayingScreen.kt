@@ -234,13 +234,15 @@ private fun CoverPager(modifier: Modifier = Modifier) {
     ) { page ->
         val id = ids.getOrNull(page)
         val context = androidx.compose.ui.platform.LocalContext.current
+        // An episode's picture is a 16:9 video thumbnail: it gets a wide frame of its own instead of being cropped square.
+        val wide = id != null && com.scell.moonlight.player.PodcastHub.isEpisode(id)
+        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
         Box(
             contentAlignment = Alignment.Center,
-            modifier = Modifier
-                .fillMaxSize()
+            modifier = (if (wide) Modifier.fillMaxWidth().aspectRatio(16f / 9f) else Modifier.fillMaxSize())
                 .androidxPointerDoubleTap { openOnYouTube(context) }
-                .shadow(14.dp, RoundedCornerShape(2.dp))
-                .clip(RoundedCornerShape(2.dp))
+                .shadow(14.dp, RoundedCornerShape(if (wide) 8.dp else 2.dp))
+                .clip(RoundedCornerShape(if (wide) 8.dp else 2.dp))
                 .background(tint.text.copy(alpha = 0.12f)),
         ) {
             val art by produceState<ImageBitmap?>(null, id) {
@@ -254,6 +256,7 @@ private fun CoverPager(modifier: Modifier = Modifier) {
             } else {
                 Icon(MoonIcons.MoonMusic, contentDescription = null, tint = tint.muted, modifier = Modifier.size(72.dp))
             }
+        }
         }
     }
 }
