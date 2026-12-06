@@ -28,6 +28,8 @@ android {
         // Own package name, so this installs next to the live "Moonlight" app instead of replacing it.
         manifestPlaceholders = [appLabel: "Moonlight Compose"]
         buildConfigField "String", "BUILD_VARIANT", '"compose"'
+        // "owner/repo" of the repository the workflow publishes the builds to (set by GitHub Actions; empty locally).
+        buildConfigField "String", "UPDATE_REPO", "\"${System.getenv('GITHUB_REPOSITORY') ?: ''}\""
     }
 
     // youtubedl-android starts Python and ffmpeg as programs out of the app's native-library folder,

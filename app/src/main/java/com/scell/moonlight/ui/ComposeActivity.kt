@@ -130,6 +130,7 @@ class ComposeActivity : ComponentActivity() {
         if (android.os.Build.VERSION.SDK_INT >= 29) window.isNavigationBarContrastEnforced = false
         com.scell.moonlight.player.AppSettings.init(this)
         com.scell.moonlight.player.YtAccount.bind(youTubeSignIn.status(), { youTubeSignIn.start() }, { youTubeSignIn.signOut() })
+        com.scell.moonlight.player.AppUpdate.start(this)
         attachDownloader()
 
         setContent {

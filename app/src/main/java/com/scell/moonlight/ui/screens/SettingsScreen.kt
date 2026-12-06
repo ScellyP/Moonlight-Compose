@@ -123,6 +123,22 @@ fun SettingsScreen(onBack: () -> Unit) {
                 AppSettings.syncYtm && signedIn,
             ) { if (signedIn) AppSettings.changeSyncYtm(it) else YtAccount.start() }
 
+            SectionTitle("App updates")
+            val upStatus = com.scell.moonlight.player.AppUpdate.status
+            val upBusy = upStatus == com.scell.moonlight.player.AppUpdate.Status.CHECKING ||
+                upStatus == com.scell.moonlight.player.AppUpdate.Status.DOWNLOADING || upStatus == com.scell.moonlight.player.AppUpdate.Status.INSTALLING
+            when (upStatus) {
+                com.scell.moonlight.player.AppUpdate.Status.AVAILABLE -> TextButton("Download the update", tint.accent) { com.scell.moonlight.player.AppUpdate.download() }
+                com.scell.moonlight.player.AppUpdate.Status.READY, com.scell.moonlight.player.AppUpdate.Status.NEED_PERMISSION -> TextButton("Install the update", tint.accent) { com.scell.moonlight.player.AppUpdate.install() }
+                else -> TextButton(if (upBusy) "Working..." else "Check for updates", if (upBusy) tint.muted else tint.accent) { if (!upBusy) com.scell.moonlight.player.AppUpdate.check(true) }
+            }
+            if (com.scell.moonlight.player.AppUpdate.message.isNotEmpty()) Text(com.scell.moonlight.player.AppUpdate.message, color = tint.muted, fontSize = 12.sp)
+            SwitchRow(
+                "Check for updates automatically",
+                "Looks for a newer build when the app opens (at most every 6 hours) and downloads it on Wi-Fi. Installing always waits for your tap.",
+                com.scell.moonlight.player.AppUpdate.auto,
+            ) { com.scell.moonlight.player.AppUpdate.changeAuto(it) }
+
             SectionTitle("About")
             val version = remember(context) {
                 try { context.packageManager.getPackageInfo(context.packageName, 0).versionName ?: "" } catch (e: Exception) { "" }
