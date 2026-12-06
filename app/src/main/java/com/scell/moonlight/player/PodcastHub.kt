@@ -17,10 +17,10 @@ import java.util.concurrent.ConcurrentHashMap
  *
  * Listened episodes are hidden. Each channel has a stack of listened video ids (newest on top, at most [STACK_LIMIT]):
  * an episode that was played to its end is pushed on it, and when the stack is full the oldest entries fall off the
- * bottom. A channel shows at most [SHOWN] episodes at a time: the newest ones that are not on its stack.
+ * bottom. A channel shows at most the number set in Settings (3 to start with, 10 at most) of episodes at a time: the newest ones that are not on its stack.
  */
 object PodcastHub {
-    const val SHOWN = 3
+    const val MAX_CHANNELS = 10
     private const val STACK_LIMIT = 60
 
     class Episode(
@@ -99,7 +99,7 @@ object PodcastHub {
             out.add(
                 Channel(
                     id, c.optString("name"), c.optBoolean("notify"), c.optBoolean("auto"), c.optBoolean("wifi", true),
-                    c.optInt("keep", 0), c.optInt("downloaded", 0), c.optLong("bytes", 0L), unheard.take(SHOWN), all.size - unheard.size,
+                    c.optInt("keep", 0), c.optInt("downloaded", 0), c.optLong("bytes", 0L), unheard.take(AppSettings.podcastShown), all.size - unheard.size,
                 ),
             )
         }
@@ -110,6 +110,7 @@ object PodcastHub {
 
     fun add(input: String) {
         if (busy || input.isBlank()) return
+        if (channels.size >= MAX_CHANNELS) { message = "You can follow up to $MAX_CHANNELS channels. Remove one first."; return }
         manager().setEnabled(true)
         busy = true; message = "Adding the channel..."
         Thread {

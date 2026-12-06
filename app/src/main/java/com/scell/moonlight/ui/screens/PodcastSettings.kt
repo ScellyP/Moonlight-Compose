@@ -54,6 +54,19 @@ fun PodcastSettings(onOpenPodcasts: () -> Unit = {}) {
         "Open Podcasts to add channels", color = tint.accent, fontSize = 15.sp, fontWeight = FontWeight.SemiBold,
         modifier = Modifier.fillMaxWidth().clickable(role = Role.Button, onClick = onOpenPodcasts).padding(vertical = 12.dp),
     )
+    Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) {
+            Text("Latest episodes per channel", color = tint.text, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+            Text("How many you have not listened to are shown (1 to 10).", color = tint.muted, fontSize = 12.sp)
+        }
+        PodButton("−", enabled = com.scell.moonlight.player.AppSettings.podcastShown > 1) {
+            com.scell.moonlight.player.AppSettings.changePodcastShown(com.scell.moonlight.player.AppSettings.podcastShown - 1); PodcastHub.refresh()
+        }
+        Text(com.scell.moonlight.player.AppSettings.podcastShown.toString(), color = tint.text, fontSize = 18.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 14.dp))
+        PodButton("+", enabled = com.scell.moonlight.player.AppSettings.podcastShown < 10) {
+            com.scell.moonlight.player.AppSettings.changePodcastShown(com.scell.moonlight.player.AppSettings.podcastShown + 1); PodcastHub.refresh()
+        }
+    }
     Text("Everything else (notifications, downloads, keep, delete, remove) is in the ... button of a channel.", color = tint.muted, fontSize = 12.sp, modifier = Modifier.padding(bottom = 8.dp))
     if (PodcastHub.channels.isEmpty()) Text("No channels yet.", color = tint.muted, fontSize = 14.sp, modifier = Modifier.padding(vertical = 16.dp))
     PodcastHub.channels.forEach { c ->

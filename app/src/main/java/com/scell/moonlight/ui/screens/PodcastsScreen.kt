@@ -49,7 +49,7 @@ import com.scell.moonlight.ui.theme.LocalTint
 import java.text.DateFormat
 import java.util.Date
 
-/** One channel: its episodes (at most 3 you have not listened to). The "..." button opens the channel's options. */
+/** One channel: its episodes (as many as set in Settings, the ones you have not listened to). The "..." button opens the channel's options. */
 @Composable
 fun PodcastChannelScreen(channelId: String, onBack: () -> Unit) {
     val tint = LocalTint.current
@@ -152,7 +152,7 @@ fun PodcastsScreen(onBack: () -> Unit, onOpen: (String) -> Unit = {}) {
                     )
                 }
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(PodcastHub.message.ifEmpty { "Each channel shows the 3 newest episodes you have not listened to." }, color = tint.muted, fontSize = 12.sp, modifier = Modifier.weight(1f))
+                    Text(PodcastHub.message.ifEmpty { "Each channel shows its ${com.scell.moonlight.player.AppSettings.podcastShown} newest episodes you have not listened to." }, color = tint.muted, fontSize = 12.sp, modifier = Modifier.weight(1f))
                     Text(
                         "Check now", color = if (PodcastHub.busy) tint.muted else tint.accent, fontSize = 14.sp, fontWeight = FontWeight.SemiBold,
                         modifier = Modifier.clickable(enabled = !PodcastHub.busy, role = Role.Button) { PodcastHub.checkNow() }.padding(8.dp),

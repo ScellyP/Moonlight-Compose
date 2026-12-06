@@ -24,6 +24,9 @@ object AppSettings {
     var coverTint by mutableStateOf(true)
         private set
     /** Start the remembered song by itself when the app opens with Bluetooth audio connected. */
+    /** How many unlistened episodes each podcast channel shows (1 to 10, 3 by default). */
+    var podcastShown by mutableStateOf(3)
+        private set
     var btAutoStart by mutableStateOf(true)
         private set
     /** The light theme (the classic app's "Light mode"): fixed light colours, no cover tint. */
@@ -56,6 +59,7 @@ object AppSettings {
         randomComets = p.getBoolean("randomComets", true)
         coverTint = p.getBoolean("coverTint", true)
         btAutoStart = p.getBoolean("btAutoStart", true)
+        podcastShown = p.getInt("podcastShown", 3).coerceIn(1, 10)
         lightMode = p.getBoolean("lightMode", false)
         accentColor = p.getInt("accentColor", 0)
         backgroundDownloads = p.getBoolean("backgroundDownloads", true)
@@ -72,6 +76,7 @@ object AppSettings {
     fun changeRandomComets(on: Boolean) { randomComets = on; prefs?.edit()?.putBoolean("randomComets", on)?.apply() }
     fun changeLightMode(on: Boolean) { lightMode = on; prefs?.edit()?.putBoolean("lightMode", on)?.apply() }
     fun changeAccentColor(argb: Int) { accentColor = argb; prefs?.edit()?.putInt("accentColor", argb)?.apply() }
+    fun changePodcastShown(n: Int) { podcastShown = n.coerceIn(1, 10); prefs?.edit()?.putInt("podcastShown", podcastShown)?.apply() }
     fun changeBtAutoStart(on: Boolean) { btAutoStart = on; prefs?.edit()?.putBoolean("btAutoStart", on)?.apply() }
     fun changeCoverTint(on: Boolean) { coverTint = on; prefs?.edit()?.putBoolean("coverTint", on)?.apply() }
     fun changeCrossfade(seconds: Int) { crossfadeSeconds = seconds.coerceIn(0, 12); prefs?.edit()?.putInt("crossfadeSeconds", crossfadeSeconds)?.apply() }

@@ -82,7 +82,7 @@ class PodcastManager private constructor(private val app: Context) {
         private const val FLEX_MS = 10L * 60 * 1000
         private const val MAX_EPISODES = 30
         private const val MAX_SEEN = 150
-        private const val SEED_EPISODES = 3
+        private const val SEED_EPISODES = 10
         private const val IMAGE_RETRY_MS = 10L * 60 * 1000
         private const val MAX_AUTO_PER_CHECK = 3
         private const val MAX_LENGTH_FETCH = 4
