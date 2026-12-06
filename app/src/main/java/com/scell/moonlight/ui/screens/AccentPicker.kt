@@ -21,6 +21,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.TextStyle
@@ -36,7 +37,8 @@ import com.scell.moonlight.ui.theme.LocalTint
 @Composable
 fun AccentPicker() {
     val tint = LocalTint.current
-    var hex by remember { mutableStateOf("") }
+    var wheel by remember { mutableStateOf(false) }
+    if (wheel) ColorWheelDialog("Accent colour", if (AppSettings.accentColor == 0) tint.accent.toArgb() else AppSettings.accentColor, onDone = { AppSettings.changeAccentColor(it); wheel = false }, onCancel = { wheel = false })
     Column(Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
         Text("Accent colour", color = tint.text, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
         Text("Buttons, switches and highlights. Overrides the cover colour for these.", color = tint.muted, fontSize = 12.sp)
@@ -55,11 +57,9 @@ fun AccentPicker() {
                 )
             }
         }
-        BasicTextField(
-            value = hex, onValueChange = { hex = it.take(7); AccentPalette.parse(it)?.let { c -> AppSettings.changeAccentColor(c) } }, singleLine = true,
-            textStyle = TextStyle(color = tint.text, fontSize = 16.sp), cursorBrush = SolidColor(tint.accent),
-            modifier = Modifier.fillMaxWidth().padding(top = 12.dp).clip(RoundedCornerShape(10.dp)).background(tint.text.copy(alpha = 0.10f)).padding(horizontal = 12.dp, vertical = 12.dp),
-            decorationBox = { inner -> if (hex.isEmpty()) Text("Your own colour, e.g. #B06AF0", color = tint.muted, fontSize = 16.sp); inner() },
+        Text(
+            "Colour wheel...", color = tint.accent, fontSize = 15.sp, fontWeight = FontWeight.SemiBold,
+            modifier = Modifier.fillMaxWidth().clickable(role = Role.Button) { wheel = true }.padding(top = 14.dp, bottom = 4.dp),
         )
     }
 }
