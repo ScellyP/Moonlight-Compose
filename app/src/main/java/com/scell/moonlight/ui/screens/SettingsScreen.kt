@@ -53,7 +53,7 @@ import com.scell.moonlight.ui.theme.LocalTint
  * theme and the rest follow in later stages.
  */
 @Composable
-fun SettingsScreen(onBack: () -> Unit) {
+fun SettingsScreen(onBack: () -> Unit, onOpenPodcasts: () -> Unit = {}, onOpenSpotify: () -> Unit = {}) {
     val tint = LocalTint.current
     val context = LocalContext.current
     var page by rememberSaveable { mutableStateOf<String?>(null) }
@@ -81,6 +81,8 @@ fun SettingsScreen(onBack: () -> Unit) {
                     MenuRow(MoonIcons.Headphones, "Playback", "Crossfade • Volume • Bluetooth") { page = "Playback" }
                     MenuRow(MoonIcons.Download, "Downloads", "Background downloads") { page = "Downloads" }
                     MenuRow(MoonIcons.Queue, "YouTube Music", "Sign in • Sync") { page = "YouTube Music" }
+                    MenuRow(MoonIcons.Headphones, "Podcasts", "Follow YouTube channels • Listened episodes", onOpenPodcasts)
+                    MenuRow(MoonIcons.Download, "Import from Spotify", "Bring a public playlist or album here", onOpenSpotify)
                     MenuRow(MoonIcons.PlaylistAdd, "Library", "Playlist covers • Duplicates • Backup") { page = "Library" }
                     MenuRow(MoonIcons.Refresh, "About and updates", "Version • App updates") { page = "About and updates" }
                 }

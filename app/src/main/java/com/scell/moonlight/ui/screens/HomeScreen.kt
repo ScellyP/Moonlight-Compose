@@ -80,7 +80,7 @@ private fun greeting(): String = when (Calendar.getInstance().get(Calendar.HOUR_
  * podcasts over; "Made for you" holds All songs, Liked and Recently played.
  */
 @Composable
-fun HomeScreen(onOpenList: (String?) -> Unit, onOpenSettings: () -> Unit, onOpenPodcasts: () -> Unit = {}, onOpenSpotify: () -> Unit = {}, vm: PlayerViewModel = activityViewModel()) {
+fun HomeScreen(onOpenList: (String?) -> Unit, onOpenSettings: () -> Unit, onOpenPodcasts: () -> Unit = {}, vm: PlayerViewModel = activityViewModel()) {
     val tint = LocalTint.current
     val tracks by vm.tracks.collectAsState()
     val scanning by vm.scanning.collectAsState()
@@ -171,33 +171,6 @@ fun HomeScreen(onOpenList: (String?) -> Unit, onOpenSettings: () -> Unit, onOpen
                 }
             }
         }
-        item(key = "podcasts") {
-            Row(
-                Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 6.dp).clickable(role = Role.Button, onClick = onOpenPodcasts).padding(vertical = 10.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Icon(MoonIcons.Headphones, null, tint = tint.text, modifier = Modifier.size(26.dp))
-                Spacer(Modifier.width(14.dp))
-                Column {
-                    Text("Podcasts", color = tint.text, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
-                    val n = PodcastHub.channels.sumOf { it.shown.size }
-                    Text(if (n == 0) "Follow YouTube channels" else "$n to listen to", color = tint.muted, fontSize = 13.sp)
-                }
-            }
-        }
-        item(key = "spotify-import") {
-            Row(
-                Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 6.dp).clickable(role = Role.Button, onClick = onOpenSpotify).padding(vertical = 10.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Icon(MoonIcons.PlaylistAdd, null, tint = tint.text, modifier = Modifier.size(26.dp))
-                Spacer(Modifier.width(14.dp))
-                Column {
-                    Text("Import from Spotify", color = tint.text, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
-                    Text("Bring a public playlist here", color = tint.muted, fontSize = 13.sp)
-                }
-            }
-        }
         item(key = "made-h") { ShelfTitle("Made for you") }
         item(key = "made") {
             LazyRow(contentPadding = PaddingValues(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -207,6 +180,17 @@ fun HomeScreen(onOpenList: (String?) -> Unit, onOpenSettings: () -> Unit, onOpen
                 }
                 if (recentSongs.isNotEmpty()) {
                     item { Card(HomeList(PlayerViewModel.RECENT, "Recently played", recentSongs.size, recentSongs.first().id), "${recentSongs.size} ${if (recentSongs.size == 1) "song" else "songs"}") { onOpenList(PlayerViewModel.RECENT) } }
+                }
+            }
+        }
+        if (PodcastHub.channels.isNotEmpty()) {
+            item(key = "podcast-h") { ShelfTitle("Podcasts") }
+            item(key = "podcast-shelf") {
+                LazyRow(contentPadding = PaddingValues(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    items(PodcastHub.channels, key = { it.id }) { c ->
+                        val n = c.shown.size
+                        Card(HomeList(c.id, c.name, n, null), if (n == 0) "Nothing new" else "$n to listen to") { onOpenPodcasts() }
+                    }
                 }
             }
         }
