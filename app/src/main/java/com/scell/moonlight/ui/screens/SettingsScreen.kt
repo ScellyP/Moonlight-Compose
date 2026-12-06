@@ -81,7 +81,7 @@ fun SettingsScreen(onBack: () -> Unit, onOpenPodcasts: () -> Unit = {}, onOpenSp
                     MenuRow(MoonIcons.Headphones, "Playback", "Crossfade • Volume • Bluetooth") { page = "Playback" }
                     MenuRow(MoonIcons.Download, "Downloads", "Background downloads") { page = "Downloads" }
                     MenuRow(MoonIcons.Queue, "YouTube Music", "Sign in • Sync") { page = "YouTube Music" }
-                    MenuRow(MoonIcons.Headphones, "Podcasts", "Follow YouTube channels • Listened episodes", onOpenPodcasts)
+                    MenuRow(MoonIcons.Headphones, "Podcasts", "Channels • Downloads • Notifications") { page = "Podcasts" }
                     MenuRow(MoonIcons.Download, "Import from Spotify", "Bring a public playlist or album here", onOpenSpotify)
                     MenuRow(MoonIcons.PlaylistAdd, "Library", "Playlist covers • Duplicates • Backup") { page = "Library" }
                     MenuRow(MoonIcons.Refresh, "About and updates", "Version • App updates") { page = "About and updates" }
@@ -146,6 +146,9 @@ fun SettingsScreen(onBack: () -> Unit, onOpenPodcasts: () -> Unit = {}, onOpenSp
                     "Adds the songs you play and like here to your YouTube Music history, so its recommendations follow what you listen to. Needs the sign-in above. Downloaded songs count when they came from YouTube.",
                     AppSettings.syncYtm && signedIn,
                 ) { if (signedIn) AppSettings.changeSyncYtm(it) else YtAccount.start() }
+                }
+                "Podcasts" -> {
+                    PodcastSettings()
                 }
                 "Library" -> {
                 CoverSection()

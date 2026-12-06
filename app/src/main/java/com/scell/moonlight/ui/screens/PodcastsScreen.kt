@@ -56,8 +56,6 @@ import java.util.Date
 @Composable
 fun PodcastsScreen(onBack: () -> Unit) {
     val tint = LocalTint.current
-    var input by remember { mutableStateOf("") }
-    var openMenu by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(Unit) { PodcastHub.refresh() }
 
     Column(Modifier.fillMaxSize().statusBarsPadding()) {
@@ -69,33 +67,8 @@ fun PodcastsScreen(onBack: () -> Unit) {
             Text("Podcasts", color = tint.text, fontSize = 20.sp, fontWeight = FontWeight.Bold, modifier = Modifier.align(Alignment.Center))
         }
         LazyColumn(Modifier.fillMaxSize(), contentPadding = androidx.compose.foundation.layout.PaddingValues(start = 16.dp, end = 16.dp, bottom = LocalBottomChromeHeight.current + 16.dp)) {
-            item {
-                Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Box(Modifier.weight(1f).clip(RoundedCornerShape(10.dp)).background(tint.text.copy(alpha = 0.10f)).padding(horizontal = 12.dp, vertical = 12.dp)) {
-                        if (input.isEmpty()) Text("Channel link, @name or id", color = tint.muted, fontSize = 15.sp)
-                        BasicTextField(
-                            value = input, onValueChange = { input = it }, singleLine = true,
-                            textStyle = TextStyle(color = tint.text, fontSize = 15.sp), cursorBrush = SolidColor(tint.accent),
-                            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
-                            keyboardActions = KeyboardActions(onDone = { PodcastHub.add(input); input = "" }),
-                            modifier = Modifier.fillMaxWidth(),
-                        )
-                    }
-                    Text(
-                        "Add", color = if (PodcastHub.busy) tint.muted else tint.accent, fontSize = 15.sp, fontWeight = FontWeight.SemiBold,
-                        modifier = Modifier.clickable(enabled = !PodcastHub.busy, role = Role.Button) { PodcastHub.add(input); input = "" }.padding(horizontal = 14.dp, vertical = 12.dp),
-                    )
-                }
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(PodcastHub.message.ifEmpty { "Shows the 3 newest episodes you have not listened to." }, color = tint.muted, fontSize = 12.sp, modifier = Modifier.weight(1f))
-                    Text(
-                        "Check now", color = if (PodcastHub.busy) tint.muted else tint.accent, fontSize = 14.sp, fontWeight = FontWeight.SemiBold,
-                        modifier = Modifier.clickable(enabled = !PodcastHub.busy, role = Role.Button) { PodcastHub.checkNow() }.padding(8.dp),
-                    )
-                }
-            }
             if (PodcastHub.channels.isEmpty()) item {
-                Text("No channels yet. Add a YouTube channel above.", color = tint.muted, fontSize = 14.sp, modifier = Modifier.padding(vertical = 24.dp))
+                Text("No channels yet. Add one in Settings > Podcasts.", color = tint.muted, fontSize = 14.sp, modifier = Modifier.padding(vertical = 24.dp))
             }
             items(PodcastHub.channels, key = { it.id }) { c ->
                 Column(Modifier.fillMaxWidth().padding(top = 18.dp)) {
@@ -103,25 +76,6 @@ fun PodcastsScreen(onBack: () -> Unit) {
                         TrackCover(PodcastHub.imageId("c:" + c.id), Modifier.size(44.dp), 20.dp, CircleShape)
                         Spacer(Modifier.width(12.dp))
                         Text(c.name, color = tint.text, fontSize = 18.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-                        Box(Modifier.size(40.dp).clickable(role = Role.Button) { openMenu = if (openMenu == c.id) null else c.id }, contentAlignment = Alignment.Center) {
-                            Icon(MoonIcons.More, "Options", tint = tint.muted, modifier = Modifier.size(22.dp))
-                        }
-                    }
-                    if (openMenu == c.id) {
-                        Column(Modifier.fillMaxWidth().padding(bottom = 4.dp)) {
-                            Text(
-                                if (c.auto) "Automatic downloads: on" else "Automatic downloads: off", color = tint.accent, fontSize = 14.sp,
-                                modifier = Modifier.fillMaxWidth().clickable(role = Role.Button) { PodcastHub.setAuto(c.id, !c.auto) }.padding(vertical = 10.dp),
-                            )
-                            Text(
-                                if (c.notify) "Notify me: on" else "Notify me: off", color = tint.accent, fontSize = 14.sp,
-                                modifier = Modifier.fillMaxWidth().clickable(role = Role.Button) { PodcastHub.setNotify(c.id, !c.notify) }.padding(vertical = 10.dp),
-                            )
-                            Text(
-                                "Remove this channel", color = Color(0xFFE57373), fontSize = 14.sp,
-                                modifier = Modifier.fillMaxWidth().clickable(role = Role.Button) { openMenu = null; PodcastHub.remove(c.id) }.padding(vertical = 10.dp),
-                            )
-                        }
                     }
                     if (c.shown.isEmpty()) Text("Nothing new to listen to.", color = tint.muted, fontSize = 13.sp, modifier = Modifier.padding(vertical = 8.dp))
                     c.shown.forEach { ep ->

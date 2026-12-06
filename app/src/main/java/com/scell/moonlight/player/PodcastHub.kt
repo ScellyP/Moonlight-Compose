@@ -30,7 +30,7 @@ object PodcastHub {
 
     class Channel(
         val id: String, val name: String, val notify: Boolean, val auto: Boolean, val wifi: Boolean,
-        val shown: List<Episode>, val hidden: Int,
+        val keep: Int, val downloaded: Int, val bytes: Long, val shown: List<Episode>, val hidden: Int,
     )
 
     var channels by mutableStateOf<List<Channel>>(emptyList())
@@ -99,7 +99,7 @@ object PodcastHub {
             out.add(
                 Channel(
                     id, c.optString("name"), c.optBoolean("notify"), c.optBoolean("auto"), c.optBoolean("wifi", true),
-                    unheard.take(SHOWN), all.size - unheard.size,
+                    c.optInt("keep", 0), c.optInt("downloaded", 0), c.optLong("bytes", 0L), unheard.take(SHOWN), all.size - unheard.size,
                 ),
             )
         }
@@ -135,6 +135,9 @@ object PodcastHub {
     fun remove(channelId: String) { Thread { manager().removeChannel(channelId); main.post { refresh() } }.start() }
     fun download(channelId: String, videoId: String) { Thread { manager().download(channelId, videoId); main.post { refresh() } }.start() }
     fun setAuto(channelId: String, on: Boolean) { Thread { manager().setAutoDownload(channelId, on); main.post { refresh() } }.start() }
+    fun setWifi(channelId: String, on: Boolean) { Thread { manager().setWifiOnly(channelId, on); main.post { refresh() } }.start() }
+    fun setKeep(channelId: String, count: Int) { Thread { manager().setKeep(channelId, count); main.post { refresh() } }.start() }
+    fun deleteDownloads(channelId: String) { Thread { manager().deleteAllDownloads(channelId); main.post { refresh() } }.start() }
     fun setNotify(channelId: String, on: Boolean) { Thread { manager().setNotify(channelId, on); main.post { refresh() } }.start() }
 
     /** Plays a downloaded episode, from where it was left. */
