@@ -98,7 +98,7 @@ object SpotifyImport {
     }
 
     /** Looks every song up on YouTube Music, then downloads the matches into a playlist named like the Spotify one. */
-    fun importAll(context: Context) {
+    fun importAll(context: Context, library: List<Track>) {
         if (busy || items.isEmpty()) return
         val app = context.applicationContext
         val name = SongNames.cleanFolder(title).ifEmpty { "Spotify" }
@@ -107,7 +107,12 @@ object SpotifyImport {
         Thread {
             val found = ArrayList<YtMusicBrowse.Track>()
             var missing = 0
+            var have = 0
             for ((i, it) in snapshot.withIndex()) {
+                // Already on the phone (same name and artist): not downloaded a second time.
+                val owned = SongSimilarity.find(it.artist + " " + it.title, library, 1, 0.95).isNotEmpty() ||
+                    SongSimilarity.find(it.title, library, 1, 0.95).firstOrNull { m -> m.track.artist.isBlank() || it.artist.contains(m.track.artist.substringBefore(';').trim(), true) } != null
+                if (owned) { have++; main.post { message = "Matching songs on YouTube Music... ${i + 1} of ${snapshot.size}" }; continue }
                 val hit = try { runBlocking { Ytm.findSong(app, it.title, it.artist) } } catch (e: Exception) { null }
                 if (hit != null && found.none { f -> f.videoId == hit.videoId }) found.add(hit) else if (hit == null) missing++
                 main.post { matched = found.size; message = "Matching songs on YouTube Music... ${i + 1} of ${snapshot.size}" }
@@ -116,9 +121,10 @@ object SpotifyImport {
             main.post {
                 busy = false
                 message = when {
+                    found.isEmpty() && have > 0 -> "All $have songs are already on your phone."
                     found.isEmpty() -> "None of the songs could be matched."
                     !started -> "Could not start the download."
-                    else -> "Downloading ${found.size} songs into \"$name\"" + if (missing > 0) " ($missing not found)." else "."
+                    else -> "Downloading ${found.size} songs into \"$name\"" + (if (missing > 0) " ($missing not found)" else "") + (if (have > 0) ", $have already here." else ".")
                 }
             }
         }.start()

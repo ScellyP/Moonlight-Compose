@@ -118,7 +118,7 @@ object PodcastHub {
                     Episode(
                         e.optString("v"), e.optString("t"), e.optLong("p"), e.optString("s"), e.optString("path"),
                         e.optInt("pos", 0), e.optInt("d", 0), e.optString("m"),
-                    ).also { ep -> if (ep.path.isNotEmpty()) byPath[ep.path] = c.optString("name") to ep },
+                    ).also { ep -> if (ep.path.isNotEmpty()) trackFor(c.optString("name"), ep) },
                 )
             }
             val unheard = all.filter { it.videoId !in listened }.sortedByDescending { it.published }
@@ -162,8 +162,9 @@ object PodcastHub {
     fun remove(channelId: String) { Thread { manager().removeChannel(channelId); main.post { refresh() } }.start() }
     /** Swiped away: the download (if any) is deleted and the episode counts as listened, so it is hidden. */
     fun dismissEpisode(channelId: String, ep: Episode) {
+        val playing = PlayerController.state.currentTrack?.id       // a playing file is deleted later, by the sweep
         Thread {
-            if (ep.state == "done") try { manager().deleteEpisode(channelId, ep.videoId) } catch (e: Exception) { /* hidden anyway */ }
+            if (ep.state == "done" && ep.path != playing) try { manager().deleteEpisode(channelId, ep.videoId) } catch (e: Exception) { /* hidden anyway */ }
             main.post { markListened(channelId, ep.videoId) }
         }.start()
     }

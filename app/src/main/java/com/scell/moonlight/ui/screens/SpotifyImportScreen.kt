@@ -21,6 +21,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -48,6 +49,7 @@ fun SpotifyImportScreen(onBack: () -> Unit) {
     val tint = LocalTint.current
     val context = LocalContext.current
     var link by remember { mutableStateOf("") }
+    val library by com.scell.moonlight.ui.activityViewModel().tracks.collectAsState()
     DisposableEffect(Unit) { onDispose { SpotifyImport.reset() } }
 
     Column(Modifier.fillMaxSize().statusBarsPadding()) {
@@ -83,7 +85,7 @@ fun SpotifyImportScreen(onBack: () -> Unit) {
                     Text(
                         if (SpotifyImport.busy) "Matched ${SpotifyImport.matched} so far..." else "Download all ${SpotifyImport.items.size} songs into a playlist of this name",
                         color = if (SpotifyImport.busy) tint.muted else tint.accent, fontSize = 15.sp, fontWeight = FontWeight.SemiBold,
-                        modifier = Modifier.fillMaxWidth().clickable(enabled = !SpotifyImport.busy, role = Role.Button) { SpotifyImport.importAll(context) }.padding(vertical = 12.dp),
+                        modifier = Modifier.fillMaxWidth().clickable(enabled = !SpotifyImport.busy, role = Role.Button) { SpotifyImport.importAll(context, library) }.padding(vertical = 12.dp),
                     )
                 }
             }
