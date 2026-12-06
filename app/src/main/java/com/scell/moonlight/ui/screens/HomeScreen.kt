@@ -189,7 +189,7 @@ fun HomeScreen(onOpenList: (String?) -> Unit, onOpenSettings: () -> Unit, onOpen
                 LazyRow(contentPadding = PaddingValues(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     items(PodcastHub.channels, key = { it.id }) { c ->
                         val n = c.shown.size
-                        Card(HomeList(c.id, c.name, n, null), if (n == 0) "Nothing new" else "$n to listen to") { onOpenPodcasts() }
+                        Card(HomeList(c.id, c.name, n, PodcastHub.imageId("c:" + c.id)), if (n == 0) "Nothing new" else "$n to listen to") { onOpenPodcasts() }
                     }
                 }
             }

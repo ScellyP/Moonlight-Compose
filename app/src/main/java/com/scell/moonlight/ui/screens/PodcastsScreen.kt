@@ -12,6 +12,9 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import com.scell.moonlight.ui.components.TrackCover
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -97,6 +100,8 @@ fun PodcastsScreen(onBack: () -> Unit) {
             items(PodcastHub.channels, key = { it.id }) { c ->
                 Column(Modifier.fillMaxWidth().padding(top = 18.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
+                        TrackCover(PodcastHub.imageId("c:" + c.id), Modifier.size(44.dp), 20.dp, CircleShape)
+                        Spacer(Modifier.width(12.dp))
                         Text(c.name, color = tint.text, fontSize = 18.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
                         Box(Modifier.size(40.dp).clickable(role = Role.Button) { openMenu = if (openMenu == c.id) null else c.id }, contentAlignment = Alignment.Center) {
                             Icon(MoonIcons.More, "Options", tint = tint.muted, modifier = Modifier.size(22.dp))
@@ -136,6 +141,8 @@ fun PodcastsScreen(onBack: () -> Unit) {
                                 }.padding(vertical = 10.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
+                            TrackCover(PodcastHub.imageId("v:" + ep.videoId), Modifier.size(width = 80.dp, height = 45.dp), 20.dp, RoundedCornerShape(6.dp))
+                            Spacer(Modifier.width(12.dp))
                             Column(Modifier.weight(1f)) {
                                 Text(ep.title, color = tint.text, fontSize = 15.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
                                 val date = if (ep.published > 0) DateFormat.getDateInstance(DateFormat.MEDIUM).format(Date(ep.published)) + " · " else ""

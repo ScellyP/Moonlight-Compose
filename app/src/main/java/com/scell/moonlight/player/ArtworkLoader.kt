@@ -17,6 +17,7 @@ object ArtworkLoader {
 
     fun load(path: String): ByteArray? {
         if (path.startsWith(PlaylistCoverStore.PREFIX)) return PlaylistCoverStore.bytesFor(path)
+        if (path.startsWith(PodcastHub.IMAGE_PREFIX)) return PodcastHub.imageBytes(path)
         cache.get(path)?.let { return it }
         if (path in withoutArt) return null
         val bytes = read(path)

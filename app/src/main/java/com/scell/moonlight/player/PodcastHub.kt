@@ -150,6 +150,23 @@ object PodcastHub {
 
     private val tracks = ConcurrentHashMap<String, Track>()
 
+    const val IMAGE_PREFIX = "pcimg:"
+
+    /** The id a cover composable loads for a channel icon ("c:<channel>") or an episode thumbnail ("v:<video>"). */
+    fun imageId(key: String) = IMAGE_PREFIX + key
+
+    /** The picture bytes for [imageId]. The manager fetches it the first time, so this waits a little for it (call off the main thread). */
+    fun imageBytes(id: String): ByteArray? {
+        val key = id.removePrefix(IMAGE_PREFIX)
+        val m = app?.let { manager() } ?: return null
+        repeat(12) {
+            val uri = try { m.imageDataUri(key) } catch (e: Exception) { "" }
+            if (uri.startsWith("data:")) return try { android.util.Base64.decode(uri.substringAfter(','), android.util.Base64.DEFAULT) } catch (e: Exception) { null }
+            Thread.sleep(500)
+        }
+        return null
+    }
+
     /** The episode behind a track id (its file path), or null when it is not a podcast episode. */
     fun track(id: String): Track? = tracks[id]
     fun isEpisode(id: String?) = id != null && id.startsWith(PodcastManager.PODCAST_DIR)
