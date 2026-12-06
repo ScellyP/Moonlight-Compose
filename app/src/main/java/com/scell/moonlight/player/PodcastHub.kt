@@ -152,18 +152,25 @@ object PodcastHub {
 
     const val IMAGE_PREFIX = "pcimg:"
 
-    /** The id a cover composable loads for a channel icon ("c:<channel>") or an episode thumbnail ("v:<video>"). */
-    fun imageId(key: String) = IMAGE_PREFIX + key
+    // Pictures are fetched one at a time by the manager, so a late one may miss the wait below. Such a picture gets a
+    // new id (a higher retry number) a few seconds later, which makes its cover load again; a few tries at most.
+    private val retries = androidx.compose.runtime.mutableStateMapOf<String, Int>()
 
-    /** The picture bytes for [imageId]. The manager fetches it the first time, so this waits a little for it (call off the main thread). */
+    /** The id a cover composable loads for a channel icon ("c:<channel>") or an episode thumbnail ("v:<video>"). */
+    fun imageId(key: String) = IMAGE_PREFIX + (retries[key] ?: 0) + ":" + key
+
+    /** The picture bytes for [imageId]. The manager fetches it the first time, so this waits for it (call off the main thread). */
     fun imageBytes(id: String): ByteArray? {
-        val key = id.removePrefix(IMAGE_PREFIX)
+        val rest = id.removePrefix(IMAGE_PREFIX)
+        val key = rest.substringAfter(':')
+        val tries = rest.substringBefore(':').toIntOrNull() ?: 0
         val m = app?.let { manager() } ?: return null
-        repeat(12) {
+        repeat(40) {
             val uri = try { m.imageDataUri(key) } catch (e: Exception) { "" }
             if (uri.startsWith("data:")) return try { android.util.Base64.decode(uri.substringAfter(','), android.util.Base64.DEFAULT) } catch (e: Exception) { null }
             Thread.sleep(500)
         }
+        if (tries < 3) main.postDelayed({ retries[key] = tries + 1 }, 2000)
         return null
     }
 
