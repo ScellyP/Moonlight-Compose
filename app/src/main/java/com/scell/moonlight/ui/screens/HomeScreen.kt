@@ -54,6 +54,7 @@ import com.scell.moonlight.player.YtStream
 import com.scell.moonlight.ui.components.UrlImage
 import com.scell.moonlight.player.PlayerViewModel
 import com.scell.moonlight.ui.activityViewModel
+import com.scell.moonlight.player.PlaylistCoverStore
 import com.scell.moonlight.ui.components.TrackCover
 import com.scell.moonlight.ui.icons.MoonIcons
 import com.scell.moonlight.ui.navigation.LocalBottomChromeHeight
@@ -91,11 +92,12 @@ fun HomeScreen(onOpenList: (String?) -> Unit, onOpenSettings: () -> Unit, vm: Pl
     val likedSongs = remember(likedIds, byId) { likedIds.mapNotNull { byId[it] } }
     val recentSongs = remember(recentIds, byId) { recentIds.mapNotNull { byId[it] } }
 
-    val lists = remember(tracks) {
+    val coverVersion = PlaylistCoverStore.version
+    val lists = remember(tracks, coverVersion) {
         val names = tracks.flatMap { it.playlists }.distinct().sortedBy { it.lowercase() }
         names.map { n ->
             val songs = tracks.filter { n in it.playlists }
-            HomeList(n, n, songs.size, songs.firstOrNull()?.id)
+            HomeList(n, n, songs.size, if (PlaylistCoverStore.has(n)) PlaylistCoverStore.coverId(n) else songs.firstOrNull()?.id)
         }
     }
     val all = HomeList(null, "All songs", tracks.size, tracks.firstOrNull()?.id)

@@ -50,7 +50,13 @@ fun rememberTint(trackId: String?): Tint {
     val fromCover by produceState(DefaultTint, trackId) {
         value = if (trackId == null) DefaultTint else withContext(Dispatchers.IO) { tintForTrack(trackId) } ?: DefaultTint
     }
-    val target = if (com.scell.moonlight.player.AppSettings.lightMode) LightTint else fromCover
+    val base = if (com.scell.moonlight.player.AppSettings.lightMode) LightTint else fromCover
+    val chosen = com.scell.moonlight.player.AppSettings.accentColor
+    val target = if (chosen == 0) base else {
+        val c = Color(chosen)
+        val dark = (0.2126f * c.red + 0.7152f * c.green + 0.0722f * c.blue) < 0.5f
+        base.copy(accent = c, accentStrong = c, accentInk = if (dark) Color.White else Color(0xFF111111))
+    }
     val spec = tween<Color>(450)
     val bg by animateColorAsState(target.bg, spec, label = "tint-bg")
     val text by animateColorAsState(target.text, spec, label = "tint-text")

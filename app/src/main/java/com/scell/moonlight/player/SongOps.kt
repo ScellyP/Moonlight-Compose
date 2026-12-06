@@ -80,6 +80,33 @@ object SongOps {
         return true
     }
 
+    private val duplicatesRoot = File(root, "Duplicates")
+
+    /**
+     * [drop] is a copy of [keep]: its file is MOVED to Moonlight/Duplicates (nothing is deleted) and every playlist that
+     * listed it lists [keep] instead. True when it was moved.
+     */
+    fun mergeDuplicate(keep: Track, drop: Track): Boolean {
+        val keepFile = fileOf(keep) ?: return false
+        val dropFile = fileOf(drop) ?: return false
+        if (keepFile.canonicalPath == dropFile.canonicalPath) return false
+        val lib = library()
+        val keepRef = lib.refFor(keepFile) ?: return false
+        val dropRef = lib.refFor(dropFile) ?: return false
+        val editKey = SongEdits.keyFor(dropFile)
+        var dest = File(duplicatesRoot, dropRef)
+        var n = 2
+        while (dest.exists()) dest = File(duplicatesRoot, dropRef.substringBeforeLast('.') + " (" + (n++) + ")." + dropFile.extension)
+        dest.parentFile?.mkdirs()
+        if (!dropFile.renameTo(dest)) {
+            dropFile.copyTo(dest, overwrite = false)
+            if (!dropFile.delete()) { dest.delete(); return false }
+        }
+        try { lib.replaceRef(dropRef, keepRef) } catch (e: Exception) { /* shown as unavailable until the next scan */ }
+        try { edits().removeKey(editKey) } catch (e: Exception) { /* a stale edit does no harm */ }
+        return true
+    }
+
     /** Opens Android's share sheet with the song file (read-only content link through FileProvider). */
     fun share(context: Context, track: Track): Boolean {
         val f = fileOf(track) ?: return false

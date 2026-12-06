@@ -235,6 +235,15 @@ object DownloadWizard {
         advance()
     }
 
+    /** "Don't keep this one" (it turned out to be a duplicate): throws away just this downloaded song and moves on. */
+    fun dropCurrent() {
+        val cur = current ?: return
+        if (step != Step.NAME) return
+        try { File(cur.path).delete() } catch (e: Exception) { /* staging is cleaned up anyway */ }
+        cur.state = "skipped"
+        advance()
+    }
+
     fun rename(text: String) { if (step == Step.NAME) current?.name = text }
 
     /** Name to playlist; an emptied name keeps the song's own. */

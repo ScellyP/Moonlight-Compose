@@ -29,6 +29,9 @@ object AppSettings {
     /** The light theme (the classic app's "Light mode"): fixed light colours, no cover tint. */
     var lightMode by mutableStateOf(false)
         private set
+    /** The accent colour chosen in Settings > Colours, as ARGB; 0 = the default for the theme / cover. */
+    var accentColor by mutableStateOf(0)
+        private set
     var backgroundDownloads by mutableStateOf(true)
         private set
     /** Crossfade length in seconds, 0 = off (the classic slider: 0 to 12). */
@@ -54,6 +57,7 @@ object AppSettings {
         coverTint = p.getBoolean("coverTint", true)
         btAutoStart = p.getBoolean("btAutoStart", true)
         lightMode = p.getBoolean("lightMode", false)
+        accentColor = p.getInt("accentColor", 0)
         backgroundDownloads = p.getBoolean("backgroundDownloads", true)
         crossfadeSeconds = p.getInt("crossfadeSeconds", 0).coerceIn(0, 12)
         gainMode = p.getString("gainMode", "off").let { if (it == "track" || it == "album") it!! else "off" }
@@ -67,6 +71,7 @@ object AppSettings {
     fun changeAnimatedSky(on: Boolean) { animatedSky = on; prefs?.edit()?.putBoolean("animatedSky", on)?.apply() }
     fun changeRandomComets(on: Boolean) { randomComets = on; prefs?.edit()?.putBoolean("randomComets", on)?.apply() }
     fun changeLightMode(on: Boolean) { lightMode = on; prefs?.edit()?.putBoolean("lightMode", on)?.apply() }
+    fun changeAccentColor(argb: Int) { accentColor = argb; prefs?.edit()?.putInt("accentColor", argb)?.apply() }
     fun changeBtAutoStart(on: Boolean) { btAutoStart = on; prefs?.edit()?.putBoolean("btAutoStart", on)?.apply() }
     fun changeCoverTint(on: Boolean) { coverTint = on; prefs?.edit()?.putBoolean("coverTint", on)?.apply() }
     fun changeCrossfade(seconds: Int) { crossfadeSeconds = seconds.coerceIn(0, 12); prefs?.edit()?.putInt("crossfadeSeconds", crossfadeSeconds)?.apply() }

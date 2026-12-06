@@ -279,6 +279,26 @@ private fun Stage(playlists: List<String>, vm: PlayerViewModel) {
                     else -> ""
                 }
                 if (hint.isNotEmpty()) Text(hint, color = tint.muted, fontSize = 13.sp)
+                val similar = remember(text, tracks) { com.scell.moonlight.player.SongSimilarity.find(text, tracks) }
+                if (similar.isNotEmpty()) {
+                    val same = similar.firstOrNull { it.exact }
+                    Text(
+                        if (same != null) "“${same.track.title}” is already on your phone. Saving adds another copy." else "Similar songs already here",
+                        color = if (same != null) tint.accent else tint.muted, fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    similar.forEach { m ->
+                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                            Column(Modifier.weight(1f)) {
+                                Text(m.track.title, color = tint.text, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                val sub = listOf(m.track.artist, m.track.playlists.firstOrNull().orEmpty()).filter { it.isNotEmpty() }.joinToString(" • ")
+                                if (sub.isNotEmpty()) Text(sub, color = tint.muted, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            }
+                            Text(if (m.exact) "Same song" else "Similar", color = if (m.exact) tint.accent else tint.muted, fontSize = 12.sp)
+                        }
+                    }
+                    Pill("Don’t keep this song", primary = false, modifier = Modifier.fillMaxWidth()) { w.dropCurrent() }
+                }
                 Pill("Save", primary = true, modifier = Modifier.fillMaxWidth()) { w.save() }
             }
             Step.PLAYLIST -> {

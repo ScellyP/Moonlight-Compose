@@ -24,7 +24,11 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -52,15 +56,17 @@ import com.scell.moonlight.ui.theme.LocalTint
 fun SettingsScreen(onBack: () -> Unit) {
     val tint = LocalTint.current
     val context = LocalContext.current
+    var page by rememberSaveable { mutableStateOf<String?>(null) }
+    androidx.activity.compose.BackHandler(enabled = page != null) { page = null }
 
     Column(Modifier.fillMaxSize().statusBarsPadding()) {
         Box(Modifier.fillMaxWidth().height(56.dp)) {
             Box(
-                Modifier.align(Alignment.CenterStart).padding(start = 4.dp).size(48.dp).clickable(role = Role.Button, onClick = onBack),
+                Modifier.align(Alignment.CenterStart).padding(start = 4.dp).size(48.dp).clickable(role = Role.Button) { if (page != null) page = null else onBack() },
                 contentAlignment = Alignment.Center,
             ) { Icon(MoonIcons.ChevLeft, "Back", tint = tint.text, modifier = Modifier.size(26.dp)) }
             Text(
-                "Settings", color = tint.text, fontSize = 20.sp, fontWeight = FontWeight.Bold,
+                page ?: "Settings", color = tint.text, fontSize = 20.sp, fontWeight = FontWeight.Bold,
                 modifier = Modifier.align(Alignment.Center),
             )
         }
@@ -68,88 +74,107 @@ fun SettingsScreen(onBack: () -> Unit) {
             Modifier.fillMaxSize().verticalScroll(rememberScrollState()).navigationBarsPadding()
                 .padding(horizontal = 16.dp, vertical = 8.dp),
         ) {
-            SectionTitle("Appearance")
-            NameRow()
-            SwitchRow("Star pattern", "Random starfield pattern in the background.", AppSettings.starPattern) { AppSettings.changeStarPattern(it) }
-            SwitchRow("Twinkling stars", "Turn off for still stars. Calmer, and a little easier on the battery.", AppSettings.animatedSky) { AppSettings.changeAnimatedSky(it) }
-            SwitchRow("Random comets", "Occasional shooting stars drifting across the night sky.", AppSettings.randomComets) { AppSettings.changeRandomComets(it) }
-            SwitchRow("Light theme", "Light surfaces with dark text. The cover colours are not used while it is on.", AppSettings.lightMode) { AppSettings.changeLightMode(it) }
-            SwitchRow("Colours from the cover", "Tint the screens with the colours of the song that is playing.", AppSettings.coverTint) { AppSettings.changeCoverTint(it) }
-
-            SectionTitle("Playback")
-            val xf = AppSettings.crossfadeSeconds
-            Column(Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("Crossfade", color = tint.text, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
-                    Text(if (xf == 0) "Off" else "$xf s", color = tint.muted, fontSize = 14.sp)
+            when (page) {
+                null -> {
+                    MenuRow(MoonIcons.Settings, "Content and display", "Your name • Sky effects • Light theme") { page = "Content and display" }
+                    MenuRow(MoonIcons.MoonMusic, "Colours", "Cover colours • Accent colour") { page = "Colours" }
+                    MenuRow(MoonIcons.Headphones, "Playback", "Crossfade • Volume • Bluetooth") { page = "Playback" }
+                    MenuRow(MoonIcons.Download, "Downloads", "Background downloads") { page = "Downloads" }
+                    MenuRow(MoonIcons.Queue, "YouTube Music", "Sign in • Sync") { page = "YouTube Music" }
+                    MenuRow(MoonIcons.PlaylistAdd, "Library", "Playlist covers • Duplicates • Backup") { page = "Library" }
+                    MenuRow(MoonIcons.Refresh, "About and updates", "Version • App updates") { page = "About and updates" }
                 }
-                Text("Overlap the end of a song with the start of the next. Not used on repeat one.", color = tint.muted, fontSize = 12.sp)
-                Slider(
-                    value = xf.toFloat(), onValueChange = { AppSettings.changeCrossfade(Math.round(it)) },
-                    valueRange = 0f..12f, steps = 11,
-                    colors = SliderDefaults.colors(thumbColor = tint.accent, activeTrackColor = tint.accent, inactiveTrackColor = tint.text.copy(alpha = 0.18f)),
+                "Content and display" -> {
+                NameRow()
+                SwitchRow("Star pattern", "Random starfield pattern in the background.", AppSettings.starPattern) { AppSettings.changeStarPattern(it) }
+                SwitchRow("Twinkling stars", "Turn off for still stars. Calmer, and a little easier on the battery.", AppSettings.animatedSky) { AppSettings.changeAnimatedSky(it) }
+                SwitchRow("Random comets", "Occasional shooting stars drifting across the night sky.", AppSettings.randomComets) { AppSettings.changeRandomComets(it) }
+                SwitchRow("Light theme", "Light surfaces with dark text. The cover colours are not used while it is on.", AppSettings.lightMode) { AppSettings.changeLightMode(it) }
+                }
+                "Colours" -> {
+                SwitchRow("Colours from the cover", "Tint the screens with the colours of the song that is playing.", AppSettings.coverTint) { AppSettings.changeCoverTint(it) }
+                AccentPicker()
+                }
+                "Playback" -> {
+                val xf = AppSettings.crossfadeSeconds
+                Column(Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text("Crossfade", color = tint.text, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                        Text(if (xf == 0) "Off" else "$xf s", color = tint.muted, fontSize = 14.sp)
+                    }
+                    Text("Overlap the end of a song with the start of the next. Not used on repeat one.", color = tint.muted, fontSize = 12.sp)
+                    Slider(
+                        value = xf.toFloat(), onValueChange = { AppSettings.changeCrossfade(Math.round(it)) },
+                        valueRange = 0f..12f, steps = 11,
+                        colors = SliderDefaults.colors(thumbColor = tint.accent, activeTrackColor = tint.accent, inactiveTrackColor = tint.text.copy(alpha = 0.18f)),
+                    )
+                }
+                Text("Volume normalisation", color = tint.text, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 8.dp))
+                Text("Levels songs using the ReplayGain tags in the files. Songs without tags are left alone.", color = tint.muted, fontSize = 12.sp)
+                ChoiceRow("Off", AppSettings.gainMode == "off") { AppSettings.changeGainMode("off") }
+                ChoiceRow("Track: every song the same loudness", AppSettings.gainMode == "track") { AppSettings.changeGainMode("track") }
+                ChoiceRow("Album: keeps an album's own dynamics", AppSettings.gainMode == "album") { AppSettings.changeGainMode("album") }
+                if (AppSettings.gainMode != "off") {
+                    SwitchRow("Prevent clipping", "Never raise a song past full scale, even if its tag asks for more.", AppSettings.preventClipping) { AppSettings.changePreventClipping(it) }
+                }
+
+                SwitchRow("Start with Bluetooth", "When the app opens with headphones, a speaker or a car connected over Bluetooth, the last song starts by itself.", AppSettings.btAutoStart) { AppSettings.changeBtAutoStart(it) }
+                }
+                "Downloads" -> {
+                SwitchRow(
+                    "Background downloads",
+                    "Keep downloading when you switch to another app. Android will ask for notification permission the first time.",
+                    AppSettings.backgroundDownloads,
+                ) { AppSettings.changeBackgroundDownloads(context, it) }
+                }
+                "YouTube Music" -> {
+                val signedIn = YtAccount.isSignedIn
+                Text(
+                    if (signedIn) "Signed in" else "Not signed in",
+                    color = tint.text, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 8.dp),
                 )
+                Text(
+                    "Sign in once if YouTube says “Sign in to confirm you’re not a bot”. The login stays on this phone.",
+                    color = tint.muted, fontSize = 12.sp,
+                )
+                TextButton(if (signedIn) "Sign in again" else "Sign in to YouTube", tint.accent) { YtAccount.start() }
+                if (signedIn) TextButton("Sign out", Color(0xFFE57373)) { YtAccount.signOut() }
+                SwitchRow(
+                    "Sync listening to YouTube Music",
+                    "Adds the songs you play and like here to your YouTube Music history, so its recommendations follow what you listen to. Needs the sign-in above. Downloaded songs count when they came from YouTube.",
+                    AppSettings.syncYtm && signedIn,
+                ) { if (signedIn) AppSettings.changeSyncYtm(it) else YtAccount.start() }
+                }
+                "Library" -> {
+                CoverSection()
+                DuplicateSection()
+                BackupSection()
+                }
+                "About and updates" -> {
+                SectionTitle("App updates")
+                val upStatus = com.scell.moonlight.player.AppUpdate.status
+                val upBusy = upStatus == com.scell.moonlight.player.AppUpdate.Status.CHECKING ||
+                    upStatus == com.scell.moonlight.player.AppUpdate.Status.DOWNLOADING || upStatus == com.scell.moonlight.player.AppUpdate.Status.INSTALLING
+                when (upStatus) {
+                    com.scell.moonlight.player.AppUpdate.Status.AVAILABLE -> TextButton("Download the update", tint.accent) { com.scell.moonlight.player.AppUpdate.download() }
+                    com.scell.moonlight.player.AppUpdate.Status.READY, com.scell.moonlight.player.AppUpdate.Status.NEED_PERMISSION -> TextButton("Install the update", tint.accent) { com.scell.moonlight.player.AppUpdate.install() }
+                    else -> TextButton(if (upBusy) "Working..." else "Check for updates", if (upBusy) tint.muted else tint.accent) { if (!upBusy) com.scell.moonlight.player.AppUpdate.check(true) }
+                }
+                if (com.scell.moonlight.player.AppUpdate.message.isNotEmpty()) Text(com.scell.moonlight.player.AppUpdate.message, color = tint.muted, fontSize = 12.sp)
+                SwitchRow(
+                    "Check for updates automatically",
+                    "Looks for a newer build when the app opens (at most every 6 hours) and downloads it on Wi-Fi. Installing always waits for your tap.",
+                    com.scell.moonlight.player.AppUpdate.auto,
+                ) { com.scell.moonlight.player.AppUpdate.changeAuto(it) }
+
+                SectionTitle("About")
+                val version = remember(context) {
+                    try { context.packageManager.getPackageInfo(context.packageName, 0).versionName ?: "" } catch (e: Exception) { "" }
+                }
+                Text("Moonlight Compose", color = tint.text, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 8.dp))
+                if (version.isNotEmpty()) Text("Version $version", color = tint.muted, fontSize = 12.sp)
+                }
             }
-            Text("Volume normalisation", color = tint.text, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 8.dp))
-            Text("Levels songs using the ReplayGain tags in the files. Songs without tags are left alone.", color = tint.muted, fontSize = 12.sp)
-            ChoiceRow("Off", AppSettings.gainMode == "off") { AppSettings.changeGainMode("off") }
-            ChoiceRow("Track: every song the same loudness", AppSettings.gainMode == "track") { AppSettings.changeGainMode("track") }
-            ChoiceRow("Album: keeps an album's own dynamics", AppSettings.gainMode == "album") { AppSettings.changeGainMode("album") }
-            if (AppSettings.gainMode != "off") {
-                SwitchRow("Prevent clipping", "Never raise a song past full scale, even if its tag asks for more.", AppSettings.preventClipping) { AppSettings.changePreventClipping(it) }
-            }
-
-            SwitchRow("Start with Bluetooth", "When the app opens with headphones, a speaker or a car connected over Bluetooth, the last song starts by itself.", AppSettings.btAutoStart) { AppSettings.changeBtAutoStart(it) }
-
-            SectionTitle("Downloads")
-            SwitchRow(
-                "Background downloads",
-                "Keep downloading when you switch to another app. Android will ask for notification permission the first time.",
-                AppSettings.backgroundDownloads,
-            ) { AppSettings.changeBackgroundDownloads(context, it) }
-
-            SectionTitle("YouTube")
-            val signedIn = YtAccount.isSignedIn
-            Text(
-                if (signedIn) "Signed in" else "Not signed in",
-                color = tint.text, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 8.dp),
-            )
-            Text(
-                "Sign in once if YouTube says “Sign in to confirm you’re not a bot”. The login stays on this phone.",
-                color = tint.muted, fontSize = 12.sp,
-            )
-            TextButton(if (signedIn) "Sign in again" else "Sign in to YouTube", tint.accent) { YtAccount.start() }
-            if (signedIn) TextButton("Sign out", Color(0xFFE57373)) { YtAccount.signOut() }
-            SwitchRow(
-                "Sync listening to YouTube Music",
-                "Adds the songs you play and like here to your YouTube Music history, so its recommendations follow what you listen to. Needs the sign-in above. Downloaded songs count when they came from YouTube.",
-                AppSettings.syncYtm && signedIn,
-            ) { if (signedIn) AppSettings.changeSyncYtm(it) else YtAccount.start() }
-
-            BackupSection()
-
-            SectionTitle("App updates")
-            val upStatus = com.scell.moonlight.player.AppUpdate.status
-            val upBusy = upStatus == com.scell.moonlight.player.AppUpdate.Status.CHECKING ||
-                upStatus == com.scell.moonlight.player.AppUpdate.Status.DOWNLOADING || upStatus == com.scell.moonlight.player.AppUpdate.Status.INSTALLING
-            when (upStatus) {
-                com.scell.moonlight.player.AppUpdate.Status.AVAILABLE -> TextButton("Download the update", tint.accent) { com.scell.moonlight.player.AppUpdate.download() }
-                com.scell.moonlight.player.AppUpdate.Status.READY, com.scell.moonlight.player.AppUpdate.Status.NEED_PERMISSION -> TextButton("Install the update", tint.accent) { com.scell.moonlight.player.AppUpdate.install() }
-                else -> TextButton(if (upBusy) "Working..." else "Check for updates", if (upBusy) tint.muted else tint.accent) { if (!upBusy) com.scell.moonlight.player.AppUpdate.check(true) }
-            }
-            if (com.scell.moonlight.player.AppUpdate.message.isNotEmpty()) Text(com.scell.moonlight.player.AppUpdate.message, color = tint.muted, fontSize = 12.sp)
-            SwitchRow(
-                "Check for updates automatically",
-                "Looks for a newer build when the app opens (at most every 6 hours) and downloads it on Wi-Fi. Installing always waits for your tap.",
-                com.scell.moonlight.player.AppUpdate.auto,
-            ) { com.scell.moonlight.player.AppUpdate.changeAuto(it) }
-
-            SectionTitle("About")
-            val version = remember(context) {
-                try { context.packageManager.getPackageInfo(context.packageName, 0).versionName ?: "" } catch (e: Exception) { "" }
-            }
-            Text("Moonlight Compose", color = tint.text, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 8.dp))
-            if (version.isNotEmpty()) Text("Version $version", color = tint.muted, fontSize = 12.sp)
             Spacer(Modifier.height(120.dp))
         }
     }
@@ -217,4 +242,19 @@ private fun TextButton(label: String, color: Color, onClick: () -> Unit) {
         label, color = color, fontSize = 15.sp, fontWeight = FontWeight.SemiBold,
         modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).clickable(role = Role.Button, onClick = onClick).padding(vertical = 12.dp),
     )
+}
+
+@Composable
+private fun MenuRow(icon: androidx.compose.ui.graphics.vector.ImageVector, title: String, subtitle: String, onClick: () -> Unit) {
+    val tint = LocalTint.current
+    Row(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable(role = Role.Button, onClick = onClick).padding(vertical = 14.dp, horizontal = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(icon, null, tint = tint.text, modifier = Modifier.size(28.dp))
+        Column(Modifier.padding(start = 20.dp)) {
+            Text(title, color = tint.text, fontSize = 18.sp, fontWeight = FontWeight.Medium)
+            Text(subtitle, color = tint.muted, fontSize = 14.sp, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+        }
+    }
 }

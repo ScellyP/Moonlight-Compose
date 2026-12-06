@@ -16,6 +16,7 @@ object ArtworkLoader {
     private val withoutArt = java.util.Collections.synchronizedSet(HashSet<String>())
 
     fun load(path: String): ByteArray? {
+        if (path.startsWith(PlaylistCoverStore.PREFIX)) return PlaylistCoverStore.bytesFor(path)
         cache.get(path)?.let { return it }
         if (path in withoutArt) return null
         val bytes = read(path)
