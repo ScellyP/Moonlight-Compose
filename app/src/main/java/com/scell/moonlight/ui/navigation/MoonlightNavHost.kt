@@ -41,11 +41,19 @@ fun MoonlightNavHost(navController: NavHostController, modifier: Modifier = Modi
                     navController.navigateToTab(Routes.Songs)
                 },
                 onOpenSettings = { navController.navigate(Routes.Settings.route) { launchSingleTop = true } },
-                onOpenPodcasts = { navController.navigate("podcasts") { launchSingleTop = true } },
+                onOpenPodcasts = { id -> navController.navigate("podcast/$id") { launchSingleTop = true } },
             )
         }
         composable("spotify-import") { com.scell.moonlight.ui.screens.SpotifyImportScreen(onBack = { navController.popBackStack() }) }
-        composable("podcasts") { com.scell.moonlight.ui.screens.PodcastsScreen(onBack = { navController.popBackStack() }) }
+        composable("podcasts") {
+            com.scell.moonlight.ui.screens.PodcastsScreen(
+                onBack = { navController.popBackStack() },
+                onOpen = { id -> navController.navigate("podcast/$id") { launchSingleTop = true } },
+            )
+        }
+        composable("podcast/{id}") { entry ->
+            com.scell.moonlight.ui.screens.PodcastChannelScreen(entry.arguments?.getString("id") ?: "", onBack = { navController.popBackStack() })
+        }
         composable(Routes.Songs.route) { SongsScreen(onBack = { navController.navigateToTab(Routes.Home) }) }
         composable(Routes.Search.route) {
             val vm = activityViewModel()

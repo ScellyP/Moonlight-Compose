@@ -43,113 +43,37 @@ import com.scell.moonlight.player.PodcastHub
 import com.scell.moonlight.ui.components.TrackCover
 import com.scell.moonlight.ui.theme.LocalTint
 
-private val KEEP_CHOICES = listOf(0, 3, 5, 10, 20)
+internal val KEEP_CHOICES = listOf(0, 3, 5, 10, 20)
 
-/** Settings > Podcasts: add and check channels, and the options of each channel. The Podcasts screen only lists episodes. */
+/** Settings > Podcasts: the channels you follow, listed like playlists, each with its Wi-Fi only switch. The rest is in Podcasts itself. */
 @Composable
-fun PodcastSettings() {
+fun PodcastSettings(onOpenPodcasts: () -> Unit = {}) {
     val tint = LocalTint.current
-    var input by remember { mutableStateOf("") }
-    var keepFor by remember { mutableStateOf<String?>(null) }
-    var wipe by remember { mutableStateOf<PodcastHub.Channel?>(null) }
-    var drop by remember { mutableStateOf<PodcastHub.Channel?>(null) }
     LaunchedEffect(Unit) { PodcastHub.refresh() }
-
-    Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.weight(1f).clip(RoundedCornerShape(10.dp)).background(tint.text.copy(alpha = 0.10f)).padding(horizontal = 12.dp, vertical = 12.dp)) {
-            if (input.isEmpty()) Text("Channel link, @name or id", color = tint.muted, fontSize = 15.sp)
-            BasicTextField(
-                value = input, onValueChange = { input = it }, singleLine = true,
-                textStyle = TextStyle(color = tint.text, fontSize = 15.sp), cursorBrush = SolidColor(tint.accent),
-                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
-                keyboardActions = KeyboardActions(onDone = { PodcastHub.add(input); input = "" }),
-                modifier = Modifier.fillMaxWidth(),
-            )
-        }
-        Text(
-            "Add", color = if (PodcastHub.busy) tint.muted else tint.accent, fontSize = 15.sp, fontWeight = FontWeight.SemiBold,
-            modifier = Modifier.clickable(enabled = !PodcastHub.busy, role = Role.Button) { PodcastHub.add(input); input = "" }.padding(horizontal = 14.dp, vertical = 12.dp),
-        )
-    }
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Text(PodcastHub.message.ifEmpty { "The Podcasts screen shows the 3 newest episodes you have not listened to." }, color = tint.muted, fontSize = 12.sp, modifier = Modifier.weight(1f))
-        Text(
-            "Check for new videos", color = if (PodcastHub.busy) tint.muted else tint.accent, fontSize = 14.sp, fontWeight = FontWeight.SemiBold,
-            modifier = Modifier.clickable(enabled = !PodcastHub.busy, role = Role.Button) { PodcastHub.checkNow() }.padding(8.dp),
-        )
-    }
+    Text(
+        "Open Podcasts to add channels", color = tint.accent, fontSize = 15.sp, fontWeight = FontWeight.SemiBold,
+        modifier = Modifier.fillMaxWidth().clickable(role = Role.Button, onClick = onOpenPodcasts).padding(vertical = 12.dp),
+    )
+    Text("Everything else (notifications, downloads, keep, delete, remove) is in the ... button of a channel.", color = tint.muted, fontSize = 12.sp, modifier = Modifier.padding(bottom = 8.dp))
     if (PodcastHub.channels.isEmpty()) Text("No channels yet.", color = tint.muted, fontSize = 14.sp, modifier = Modifier.padding(vertical = 16.dp))
-
     PodcastHub.channels.forEach { c ->
-        Row(Modifier.fillMaxWidth().padding(top = 22.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-            TrackCover(PodcastHub.imageId("c:" + c.id), Modifier.size(44.dp), 20.dp, CircleShape)
-            Spacer(Modifier.width(12.dp))
-            Text(c.name, color = tint.text, fontSize = 18.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        }
-        PodSwitch("Notify me of new videos", c.notify) { PodcastHub.setNotify(c.id, it) }
-        PodSwitch("Download new videos automatically", c.auto) { PodcastHub.setAuto(c.id, it) }
-        PodSwitch("Only on Wi-Fi", c.wifi) { PodcastHub.setWifi(c.id, it) }
-        Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text("Keep latest episodes", color = tint.text, fontSize = 16.sp, modifier = Modifier.weight(1f))
-            PodButton(if (c.keep <= 0) "All" else c.keep.toString()) { keepFor = c.id }
-        }
-        Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
-                Text("Delete all downloads", color = tint.text, fontSize = 16.sp)
-                Text(
-                    if (c.downloaded == 0) "No downloads" else "${c.downloaded} downloaded · ${c.bytes / (1024 * 1024)} MB",
-                    color = tint.muted, fontSize = 12.sp,
+        PodcastChannelRow(c, trailing = {
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Switch(
+                    checked = c.wifi, onCheckedChange = { PodcastHub.setWifi(c.id, it) },
+                    colors = SwitchDefaults.colors(
+                        checkedThumbColor = Color.White, checkedTrackColor = tint.accent,
+                        uncheckedThumbColor = tint.muted, uncheckedTrackColor = tint.text.copy(alpha = 0.18f), uncheckedBorderColor = Color.Transparent,
+                    ),
                 )
+                Text("Wi-Fi only", color = tint.muted, fontSize = 10.sp)
             }
-            PodButton("Delete all", enabled = c.downloaded > 0) { wipe = c }
-        }
-        Text(
-            "Remove channel", color = Color(0xFFE57373), fontSize = 16.sp,
-            modifier = Modifier.fillMaxWidth().clickable(role = Role.Button) { drop = c }.padding(vertical = 12.dp),
-        )
-    }
-
-    keepFor?.let { id ->
-        val current = PodcastHub.channels.firstOrNull { it.id == id }?.keep ?: 0
-        AlertDialog(
-            onDismissRequest = { keepFor = null },
-            title = { Text("Keep latest episodes") },
-            text = {
-                Column {
-                    KEEP_CHOICES.forEach { n ->
-                        Text(
-                            (if (n == 0) "All" else "Latest $n") + if (n == current) "  ✓" else "",
-                            modifier = Modifier.fillMaxWidth().clickable(role = Role.RadioButton) { PodcastHub.setKeep(id, n); keepFor = null }.padding(vertical = 12.dp),
-                        )
-                    }
-                    Text("Older episodes you finished are deleted. One you have not finished is never deleted.", fontSize = 12.sp, modifier = Modifier.padding(top = 8.dp))
-                }
-            },
-            confirmButton = { TextButton(onClick = { keepFor = null }) { Text("Close") } },
-        )
-    }
-    wipe?.let { c ->
-        AlertDialog(
-            onDismissRequest = { wipe = null },
-            title = { Text("Delete all downloads?") },
-            text = { Text("${c.downloaded} downloaded episodes of ${c.name} are deleted from your phone. They stay in the list and can be downloaded again.") },
-            confirmButton = { TextButton(onClick = { PodcastHub.deleteDownloads(c.id); wipe = null }) { Text("Delete all") } },
-            dismissButton = { TextButton(onClick = { wipe = null }) { Text("Cancel") } },
-        )
-    }
-    drop?.let { c ->
-        AlertDialog(
-            onDismissRequest = { drop = null },
-            title = { Text("Remove ${c.name}?") },
-            text = { Text("The channel and its downloaded episodes are removed from your phone.") },
-            confirmButton = { TextButton(onClick = { PodcastHub.remove(c.id); drop = null }) { Text("Remove") } },
-            dismissButton = { TextButton(onClick = { drop = null }) { Text("Cancel") } },
-        )
+        })
     }
 }
 
 @Composable
-private fun PodSwitch(title: String, checked: Boolean, onChange: (Boolean) -> Unit) {
+internal fun PodSwitch(title: String, checked: Boolean, onChange: (Boolean) -> Unit) {
     val tint = LocalTint.current
     Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
         Text(title, color = tint.text, fontSize = 16.sp, modifier = Modifier.weight(1f).padding(end = 12.dp))
@@ -164,7 +88,7 @@ private fun PodSwitch(title: String, checked: Boolean, onChange: (Boolean) -> Un
 }
 
 @Composable
-private fun PodButton(label: String, enabled: Boolean = true, onClick: () -> Unit) {
+internal fun PodButton(label: String, enabled: Boolean = true, onClick: () -> Unit) {
     val tint = LocalTint.current
     Text(
         label, color = if (enabled) tint.text else tint.muted, fontSize = 15.sp, fontWeight = FontWeight.SemiBold,

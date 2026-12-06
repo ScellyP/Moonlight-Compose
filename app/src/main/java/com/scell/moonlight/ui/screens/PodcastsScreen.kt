@@ -49,15 +49,82 @@ import com.scell.moonlight.ui.theme.LocalTint
 import java.text.DateFormat
 import java.util.Date
 
-/**
- * Podcasts: YouTube channels followed like shows. Each channel lists at most three episodes that you have not listened
- * to yet; one you listened to is hidden and the next older one takes its place.
- */
+/** One channel: its episodes (at most 3 you have not listened to). The "..." button opens the channel's options. */
 @Composable
-fun PodcastsScreen(onBack: () -> Unit) {
+fun PodcastChannelScreen(channelId: String, onBack: () -> Unit) {
     val tint = LocalTint.current
+    var options by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) { PodcastHub.refresh() }
+    val c = PodcastHub.channels.firstOrNull { it.id == channelId }
+    if (c == null) {
+        Column(Modifier.fillMaxSize().statusBarsPadding()) {
+            Box(Modifier.size(56.dp).clickable(role = Role.Button, onClick = onBack), contentAlignment = Alignment.Center) { Icon(MoonIcons.ChevLeft, "Back", tint = tint.text, modifier = Modifier.size(26.dp)) }
+        }
+        return
+    }
+    Column(Modifier.fillMaxSize().statusBarsPadding()) {
+        Row(Modifier.fillMaxWidth().height(64.dp), verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.padding(start = 4.dp).size(48.dp).clickable(role = Role.Button, onClick = onBack), contentAlignment = Alignment.Center) {
+                Icon(MoonIcons.ChevLeft, "Back", tint = tint.text, modifier = Modifier.size(26.dp))
+            }
+            TrackCover(PodcastHub.imageId("c:" + c.id), Modifier.size(44.dp), 20.dp, CircleShape)
+            Spacer(Modifier.width(12.dp))
+            Text(c.name, color = tint.text, fontSize = 20.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+            Box(Modifier.size(48.dp).clickable(role = Role.Button) { options = true }, contentAlignment = Alignment.Center) {
+                Icon(MoonIcons.More, "Options", tint = tint.text, modifier = Modifier.size(24.dp))
+            }
+        }
+        LazyColumn(Modifier.fillMaxSize(), contentPadding = androidx.compose.foundation.layout.PaddingValues(start = 16.dp, end = 16.dp, bottom = LocalBottomChromeHeight.current + 16.dp)) {
+            item {
+                Column(Modifier.fillMaxWidth().padding(top = 6.dp)) {
+                    Column(Modifier.fillMaxWidth().padding(top = 18.dp)) {
+                        if (c.shown.isEmpty()) Text("Nothing new to listen to.", color = tint.muted, fontSize = 13.sp, modifier = Modifier.padding(vertical = 8.dp))
+                        c.shown.forEach { ep ->
+                            val playable = ep.state == "done" && ep.path.isNotEmpty()
+                            val status = when (ep.state) {
+                                "done" -> if (ep.positionSec > 0) "Continue at ${ep.positionSec / 60}:${"%02d".format(ep.positionSec % 60)}" else "Downloaded"
+                                "queued" -> "Waiting to download"
+                                "downloading" -> "Downloading..."
+                                "failed" -> "Failed: " + ep.message.ifEmpty { "tap to try again" }
+                                else -> "Tap to download"
+                            }
+                            Row(
+                                Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp))
+                                    .clickable(role = Role.Button) {
+                                        if (playable) PodcastHub.play(c.name, ep)
+                                        else if (ep.state != "queued" && ep.state != "downloading") PodcastHub.download(c.id, ep.videoId)
+                                    }.padding(vertical = 10.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                TrackCover(PodcastHub.imageId("v:" + ep.videoId), Modifier.size(width = 80.dp, height = 45.dp), 20.dp, RoundedCornerShape(6.dp))
+                                Spacer(Modifier.width(12.dp))
+                                Column(Modifier.weight(1f)) {
+                                    Text(ep.title, color = tint.text, fontSize = 15.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                                    val date = if (ep.published > 0) DateFormat.getDateInstance(DateFormat.MEDIUM).format(Date(ep.published)) + " · " else ""
+                                    Text(date + status, color = if (playable) tint.accent else tint.muted, fontSize = 12.sp)
+                                }
+                                if (playable) Text(
+                                    "Listened", color = tint.muted, fontSize = 12.sp,
+                                    modifier = Modifier.clickable(role = Role.Button) { PodcastHub.markListened(c.id, ep.videoId) }.padding(8.dp),
+                                )
+                            }
+                        }
+                        if (c.hidden > 0) Text("${c.hidden} listened, hidden", color = tint.muted, fontSize = 12.sp, modifier = Modifier.padding(top = 2.dp))
+                    }
+                }
+            }
+            item { Spacer(Modifier.height(24.dp)) }
+        }
+    }
+    if (options) PodcastOptionsSheet(c) { options = false }
+}
 
+/** Podcasts: the channels you follow, listed like playlists, and a field to add one. */
+@Composable
+fun PodcastsScreen(onBack: () -> Unit, onOpen: (String) -> Unit = {}) {
+    val tint = LocalTint.current
+    var input by remember { mutableStateOf("") }
+    LaunchedEffect(Unit) { PodcastHub.refresh() }
     Column(Modifier.fillMaxSize().statusBarsPadding()) {
         Box(Modifier.fillMaxWidth().height(56.dp)) {
             Box(
@@ -67,51 +134,54 @@ fun PodcastsScreen(onBack: () -> Unit) {
             Text("Podcasts", color = tint.text, fontSize = 20.sp, fontWeight = FontWeight.Bold, modifier = Modifier.align(Alignment.Center))
         }
         LazyColumn(Modifier.fillMaxSize(), contentPadding = androidx.compose.foundation.layout.PaddingValues(start = 16.dp, end = 16.dp, bottom = LocalBottomChromeHeight.current + 16.dp)) {
-            if (PodcastHub.channels.isEmpty()) item {
-                Text("No channels yet. Add one in Settings > Podcasts.", color = tint.muted, fontSize = 14.sp, modifier = Modifier.padding(vertical = 24.dp))
-            }
-            items(PodcastHub.channels, key = { it.id }) { c ->
-                Column(Modifier.fillMaxWidth().padding(top = 18.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        TrackCover(PodcastHub.imageId("c:" + c.id), Modifier.size(44.dp), 20.dp, CircleShape)
-                        Spacer(Modifier.width(12.dp))
-                        Text(c.name, color = tint.text, fontSize = 18.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+            item {
+                Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.weight(1f).clip(RoundedCornerShape(10.dp)).background(tint.text.copy(alpha = 0.10f)).padding(horizontal = 12.dp, vertical = 12.dp)) {
+                        if (input.isEmpty()) Text("Channel link, @name or id", color = tint.muted, fontSize = 15.sp)
+                        BasicTextField(
+                            value = input, onValueChange = { input = it }, singleLine = true,
+                            textStyle = TextStyle(color = tint.text, fontSize = 15.sp), cursorBrush = SolidColor(tint.accent),
+                            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                            keyboardActions = KeyboardActions(onDone = { PodcastHub.add(input); input = "" }),
+                            modifier = Modifier.fillMaxWidth(),
+                        )
                     }
-                    if (c.shown.isEmpty()) Text("Nothing new to listen to.", color = tint.muted, fontSize = 13.sp, modifier = Modifier.padding(vertical = 8.dp))
-                    c.shown.forEach { ep ->
-                        val playable = ep.state == "done" && ep.path.isNotEmpty()
-                        val status = when (ep.state) {
-                            "done" -> if (ep.positionSec > 0) "Continue at ${ep.positionSec / 60}:${"%02d".format(ep.positionSec % 60)}" else "Downloaded"
-                            "queued" -> "Waiting to download"
-                            "downloading" -> "Downloading..."
-                            "failed" -> "Failed: " + ep.message.ifEmpty { "tap to try again" }
-                            else -> "Tap to download"
-                        }
-                        Row(
-                            Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp))
-                                .clickable(role = Role.Button) {
-                                    if (playable) PodcastHub.play(c.name, ep)
-                                    else if (ep.state != "queued" && ep.state != "downloading") PodcastHub.download(c.id, ep.videoId)
-                                }.padding(vertical = 10.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            TrackCover(PodcastHub.imageId("v:" + ep.videoId), Modifier.size(width = 80.dp, height = 45.dp), 20.dp, RoundedCornerShape(6.dp))
-                            Spacer(Modifier.width(12.dp))
-                            Column(Modifier.weight(1f)) {
-                                Text(ep.title, color = tint.text, fontSize = 15.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                                val date = if (ep.published > 0) DateFormat.getDateInstance(DateFormat.MEDIUM).format(Date(ep.published)) + " · " else ""
-                                Text(date + status, color = if (playable) tint.accent else tint.muted, fontSize = 12.sp)
-                            }
-                            if (playable) Text(
-                                "Listened", color = tint.muted, fontSize = 12.sp,
-                                modifier = Modifier.clickable(role = Role.Button) { PodcastHub.markListened(c.id, ep.videoId) }.padding(8.dp),
-                            )
-                        }
-                    }
-                    if (c.hidden > 0) Text("${c.hidden} listened, hidden", color = tint.muted, fontSize = 12.sp, modifier = Modifier.padding(top = 2.dp))
+                    Text(
+                        "Add", color = if (PodcastHub.busy) tint.muted else tint.accent, fontSize = 15.sp, fontWeight = FontWeight.SemiBold,
+                        modifier = Modifier.clickable(enabled = !PodcastHub.busy, role = Role.Button) { PodcastHub.add(input); input = "" }.padding(horizontal = 14.dp, vertical = 12.dp),
+                    )
+                }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(PodcastHub.message.ifEmpty { "Each channel shows the 3 newest episodes you have not listened to." }, color = tint.muted, fontSize = 12.sp, modifier = Modifier.weight(1f))
+                    Text(
+                        "Check now", color = if (PodcastHub.busy) tint.muted else tint.accent, fontSize = 14.sp, fontWeight = FontWeight.SemiBold,
+                        modifier = Modifier.clickable(enabled = !PodcastHub.busy, role = Role.Button) { PodcastHub.checkNow() }.padding(8.dp),
+                    )
                 }
             }
-            item { Spacer(Modifier.height(24.dp)) }
+            if (PodcastHub.channels.isEmpty()) item {
+                Text("No channels yet. Add a YouTube channel above.", color = tint.muted, fontSize = 14.sp, modifier = Modifier.padding(vertical = 24.dp))
+            }
+            items(PodcastHub.channels, key = { it.id }) { c -> PodcastChannelRow(c, onClick = { onOpen(c.id) }) }
         }
+    }
+}
+
+/** A channel as a list row, like a playlist: round picture, name, and how many episodes wait. */
+@Composable
+fun PodcastChannelRow(c: PodcastHub.Channel, trailing: @Composable () -> Unit = {}, onClick: (() -> Unit)? = null) {
+    val tint = LocalTint.current
+    Row(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).let { if (onClick != null) it.clickable(role = Role.Button, onClick = onClick) else it }.padding(vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        TrackCover(PodcastHub.imageId("c:" + c.id), Modifier.size(56.dp), 24.dp, CircleShape)
+        Spacer(Modifier.width(14.dp))
+        Column(Modifier.weight(1f)) {
+            Text(c.name, color = tint.text, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            val n = c.shown.size
+            Text(if (n == 0) "Nothing new" else "$n to listen to", color = tint.muted, fontSize = 13.sp)
+        }
+        trailing()
     }
 }

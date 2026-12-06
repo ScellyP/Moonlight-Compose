@@ -148,7 +148,7 @@ fun SettingsScreen(onBack: () -> Unit, onOpenPodcasts: () -> Unit = {}, onOpenSp
                 ) { if (signedIn) AppSettings.changeSyncYtm(it) else YtAccount.start() }
                 }
                 "Podcasts" -> {
-                    PodcastSettings()
+                    PodcastSettings(onOpenPodcasts)
                 }
                 "Library" -> {
                 CoverSection()
