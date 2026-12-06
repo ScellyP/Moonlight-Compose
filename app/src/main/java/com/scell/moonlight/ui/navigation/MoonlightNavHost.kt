@@ -42,8 +42,10 @@ fun MoonlightNavHost(navController: NavHostController, modifier: Modifier = Modi
                 },
                 onOpenSettings = { navController.navigate(Routes.Settings.route) { launchSingleTop = true } },
                 onOpenPodcasts = { navController.navigate("podcasts") { launchSingleTop = true } },
+                onOpenSpotify = { navController.navigate("spotify-import") { launchSingleTop = true } },
             )
         }
+        composable("spotify-import") { com.scell.moonlight.ui.screens.SpotifyImportScreen(onBack = { navController.popBackStack() }) }
         composable("podcasts") { com.scell.moonlight.ui.screens.PodcastsScreen(onBack = { navController.popBackStack() }) }
         composable(Routes.Songs.route) { SongsScreen(onBack = { navController.navigateToTab(Routes.Home) }) }
         composable(Routes.Search.route) {

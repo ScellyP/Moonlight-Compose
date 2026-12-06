@@ -80,7 +80,7 @@ private fun greeting(): String = when (Calendar.getInstance().get(Calendar.HOUR_
  * podcasts over; "Made for you" holds All songs, Liked and Recently played.
  */
 @Composable
-fun HomeScreen(onOpenList: (String?) -> Unit, onOpenSettings: () -> Unit, onOpenPodcasts: () -> Unit = {}, vm: PlayerViewModel = activityViewModel()) {
+fun HomeScreen(onOpenList: (String?) -> Unit, onOpenSettings: () -> Unit, onOpenPodcasts: () -> Unit = {}, onOpenSpotify: () -> Unit = {}, vm: PlayerViewModel = activityViewModel()) {
     val tint = LocalTint.current
     val tracks by vm.tracks.collectAsState()
     val scanning by vm.scanning.collectAsState()
@@ -182,6 +182,19 @@ fun HomeScreen(onOpenList: (String?) -> Unit, onOpenSettings: () -> Unit, onOpen
                     Text("Podcasts", color = tint.text, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
                     val n = PodcastHub.channels.sumOf { it.shown.size }
                     Text(if (n == 0) "Follow YouTube channels" else "$n to listen to", color = tint.muted, fontSize = 13.sp)
+                }
+            }
+        }
+        item(key = "spotify-import") {
+            Row(
+                Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 6.dp).clickable(role = Role.Button, onClick = onOpenSpotify).padding(vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(MoonIcons.PlaylistAdd, null, tint = tint.text, modifier = Modifier.size(26.dp))
+                Spacer(Modifier.width(14.dp))
+                Column {
+                    Text("Import from Spotify", color = tint.text, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+                    Text("Bring a public playlist here", color = tint.muted, fontSize = 13.sp)
                 }
             }
         }
