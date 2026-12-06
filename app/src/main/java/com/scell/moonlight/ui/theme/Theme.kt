@@ -5,6 +5,7 @@ import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ProvideTextStyle
 import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.SideEffect
@@ -15,23 +16,21 @@ import androidx.core.view.WindowCompat
 /** Colours follow the playing song's cover ([Tint]); dark scheme only until the light theme returns in Stage 6. */
 @Composable
 fun MoonlightTheme(tint: Tint = DefaultTint, content: @Composable () -> Unit) {
-    val scheme = darkColorScheme(
-        primary = tint.accent,
-        onPrimary = tint.accentInk,
-        background = tint.bg,
-        onBackground = tint.text,
-        surface = tint.bg,
-        onSurface = tint.text,
-        surfaceVariant = tint.bg,
-        onSurfaceVariant = tint.muted,
+    val light = com.scell.moonlight.player.AppSettings.lightMode
+    val scheme = if (light) lightColorScheme(
+        primary = tint.accent, onPrimary = tint.accentInk, background = tint.bg, onBackground = tint.text,
+        surface = tint.bg, onSurface = tint.text, surfaceVariant = tint.bg, onSurfaceVariant = tint.muted,
+    ) else darkColorScheme(
+        primary = tint.accent, onPrimary = tint.accentInk, background = tint.bg, onBackground = tint.text,
+        surface = tint.bg, onSurface = tint.text, surfaceVariant = tint.bg, onSurfaceVariant = tint.muted,
     )
     val view = LocalView.current
     if (!view.isInEditMode) {
         SideEffect {
             val window = (view.context as Activity).window
             WindowCompat.getInsetsController(window, view).apply {
-                isAppearanceLightStatusBars = false
-                isAppearanceLightNavigationBars = false
+                isAppearanceLightStatusBars = light
+                isAppearanceLightNavigationBars = light
             }
         }
     }

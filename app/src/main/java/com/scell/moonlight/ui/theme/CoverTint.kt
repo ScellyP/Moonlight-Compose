@@ -38,15 +38,19 @@ val DefaultTint = Tint(AppBackground, TextPrimary, TextMuted, MoonAccent, MoonAc
 
 val LocalTint = compositionLocalOf { DefaultTint }
 
+/** The light theme's colours (the page's html.theme-light set): they do not follow the cover. */
+val LightTint = Tint(Color(0xFFF5F6F9), Color(0xFF14171F), Color(0xFF525866), Color(0xFF992BB8), Color(0xFF83229E), Color.White)
+
 /**
  * The tint for [trackId]'s cover (default colours when there is no song or no cover), cross-faded when it changes.
  * The maths is the page's own (spotify-ui.js dominantRgb / computeTintVars, dark theme), so covers get the same colours.
  */
 @Composable
 fun rememberTint(trackId: String?): Tint {
-    val target by produceState(DefaultTint, trackId) {
+    val fromCover by produceState(DefaultTint, trackId) {
         value = if (trackId == null) DefaultTint else withContext(Dispatchers.IO) { tintForTrack(trackId) } ?: DefaultTint
     }
+    val target = if (com.scell.moonlight.player.AppSettings.lightMode) LightTint else fromCover
     val spec = tween<Color>(450)
     val bg by animateColorAsState(target.bg, spec, label = "tint-bg")
     val text by animateColorAsState(target.text, spec, label = "tint-text")

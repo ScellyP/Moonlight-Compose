@@ -87,6 +87,26 @@ class PlayQueue(private val random: Random = Random()) {
         }
     }
 
+    /** Everything needed to bring the queue back after a restart, including which songs this shuffle round has played. */
+    class Snapshot(
+        val original: List<String>, val order: List<String>, val played: List<String>,
+        val shuffle: Boolean, val repeat: Repeat,
+    )
+
+    fun snapshot() = Snapshot(original, order, played.toList(), shuffle, repeat)
+
+    /** Puts a saved queue back. Songs that are no longer in [valid] (deleted meanwhile) are dropped; [currentId] becomes current. */
+    fun restore(s: Snapshot, valid: Set<String>, currentId: String?) {
+        original = s.original.filter { it in valid }
+        order = s.order.filter { it in valid }
+        played.clear()
+        played.addAll(s.played.filter { it in valid })
+        shuffle = s.shuffle
+        repeat = s.repeat
+        pending = null
+        index = if (order.isEmpty()) -1 else (currentId?.let { order.indexOf(it) }?.takeIf { it >= 0 } ?: 0)
+    }
+
     /** Called when a song starts: with shuffle on it now counts as played this round. */
     fun noteStarted(id: String) {
         if (shuffle) played.add(id)

@@ -68,6 +68,7 @@ object PlayerController {
                 c.addListener(listener)
                 state.connected = true
                 syncFromService()
+                tryStartupPlay()
             } catch (e: Exception) {
                 // Service could not be reached: the screens simply stay disconnected.
             }
@@ -87,7 +88,40 @@ object PlayerController {
         tracksByUri = tracks.associateBy { it.uri }
         syncFromService()
         restoreResume()
+        if (tracks.isNotEmpty()) libraryReady = true
+        tryStartupPlay()
     }
+
+    // ---- music that starts by itself --------------------------------------------------------------
+
+    private var libraryReady = false
+    private var startupDone = false
+
+    /**
+     * Once per launch, when both the library and the player are ready: with Bluetooth audio connected (headphones,
+     * speaker, car) the remembered song starts on its own. Never on a later rescan or when the app is just brought back.
+     */
+    private fun tryStartupPlay() {
+        if (startupDone || !libraryReady || controller == null) return
+        startupDone = true
+        val ctx = appContext ?: return
+        val c = controller ?: return
+        if (!AppSettings.btAutoStart || c.isPlaying || state.currentTrack == null) return
+        if (!isBluetoothAudioConnected(ctx)) return
+        handler.post { togglePlay() }
+    }
+
+    private fun isBluetoothAudioConnected(ctx: Context): Boolean = try {
+        val am = ctx.getSystemService(android.media.AudioManager::class.java)
+        am != null && am.getDevices(android.media.AudioManager.GET_DEVICES_OUTPUTS).any {
+            when (it.type) {
+                android.media.AudioDeviceInfo.TYPE_BLUETOOTH_A2DP -> true
+                android.media.AudioDeviceInfo.TYPE_HEARING_AID -> android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.P
+                android.media.AudioDeviceInfo.TYPE_BLE_HEADSET, android.media.AudioDeviceInfo.TYPE_BLE_SPEAKER -> android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S
+                else -> false      // the phone-call link (SCO) is for calls, not for listening
+            }
+        }
+    } catch (e: Exception) { false }
 
     /** A song that is already playing (started from the WebView UI, or before the app was closed). */
     private fun syncFromService() {
@@ -390,7 +424,28 @@ object PlayerController {
         state.queueSize = queue.order.size
         state.queueIds = queue.order
         refreshNextReady()
+        scheduleSaveQueue()
     }
+
+    // ---- the queue survives closing the app: order, shuffle round, shuffle and repeat ---------------------
+
+    private val saveQueueRunnable = Runnable { saveQueue() }
+
+    private fun scheduleSaveQueue() {
+        handler.removeCallbacks(saveQueueRunnable)
+        handler.postDelayed(saveQueueRunnable, 1500)
+    }
+
+    private fun saveQueue() {
+        val snap = queue.snapshot()
+        fun keep(l: List<String>) = l.filter { !YtStream.isOnline(it) }.joinToString("\n")
+        resumePrefs()?.edit()
+            ?.putString("q_orig", keep(snap.original))?.putString("q_order", keep(snap.order))?.putString("q_played", keep(snap.played))
+            ?.putBoolean("q_shuffle", snap.shuffle)?.putString("q_repeat", snap.repeat.name)?.apply()
+    }
+
+    private fun savedList(p: android.content.SharedPreferences, key: String): List<String> =
+        (p.getString(key, "") ?: "").split('\n').filter { it.isNotEmpty() }
 
     private fun onEnded() {
         if (SleepTimer.minutes == SleepTimer.END_OF_TRACK) { SleepTimer.clear(); return }     // sleep timer: this was that song
@@ -464,8 +519,19 @@ object PlayerController {
         state.currentTrack = track
         state.durationMs = (track.durationSec * 1000).toLong()
         state.positionMs = ms
-        queue.buildFrom(listOf(id), id)
-        queue.jumpTo(id)
+        val saved = savedList(p, "q_order")
+        if (saved.isNotEmpty() && id in saved) {
+            queue.restore(
+                PlayQueue.Snapshot(
+                    savedList(p, "q_orig"), saved, savedList(p, "q_played"), p.getBoolean("q_shuffle", false),
+                    try { Repeat.valueOf(p.getString("q_repeat", "OFF") ?: "OFF") } catch (e: Exception) { Repeat.OFF },
+                ),
+                tracksById.keys, id,
+            )
+        } else {
+            queue.buildFrom(listOf(id), id)
+            queue.jumpTo(id)
+        }
         publishQueue()
         resumeFor = id to ms
     }

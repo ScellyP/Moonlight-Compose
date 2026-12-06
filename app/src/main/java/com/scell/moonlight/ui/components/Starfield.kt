@@ -37,7 +37,8 @@ fun Starfield(modifier: Modifier = Modifier, tint: Color = Color(0xFFDDE6FF)) {
     val twinkle by infinite.animateFloat(0f, 1f, infiniteRepeatable(tween(5200, easing = LinearEasing), RepeatMode.Restart), label = "twinkle")
     // One comet crossing every ~45 s: moves during the first 2.5 s of the cycle, then rests.
     val cometT by infinite.animateFloat(0f, 1f, infiniteRepeatable(tween(45000, easing = LinearEasing), RepeatMode.Restart), label = "comet")
-    Canvas(modifier.fillMaxSize().graphicsLayer()) {
+    // On the light theme the sky is almost invisible, as in the page (opacity .15).
+    Canvas(modifier.fillMaxSize().graphicsLayer(alpha = if (AppSettings.lightMode) 0.15f else 1f)) {
         val w = size.width
         val h = size.height
         run {

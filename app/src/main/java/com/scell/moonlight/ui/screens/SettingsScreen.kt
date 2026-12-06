@@ -73,6 +73,7 @@ fun SettingsScreen(onBack: () -> Unit) {
             SwitchRow("Star pattern", "Random starfield pattern in the background.", AppSettings.starPattern) { AppSettings.changeStarPattern(it) }
             SwitchRow("Twinkling stars", "Turn off for still stars. Calmer, and a little easier on the battery.", AppSettings.animatedSky) { AppSettings.changeAnimatedSky(it) }
             SwitchRow("Random comets", "Occasional shooting stars drifting across the night sky.", AppSettings.randomComets) { AppSettings.changeRandomComets(it) }
+            SwitchRow("Light theme", "Light surfaces with dark text. The cover colours are not used while it is on.", AppSettings.lightMode) { AppSettings.changeLightMode(it) }
             SwitchRow("Colours from the cover", "Tint the screens with the colours of the song that is playing.", AppSettings.coverTint) { AppSettings.changeCoverTint(it) }
 
             SectionTitle("Playback")
@@ -98,6 +99,8 @@ fun SettingsScreen(onBack: () -> Unit) {
                 SwitchRow("Prevent clipping", "Never raise a song past full scale, even if its tag asks for more.", AppSettings.preventClipping) { AppSettings.changePreventClipping(it) }
             }
 
+            SwitchRow("Start with Bluetooth", "When the app opens with headphones, a speaker or a car connected over Bluetooth, the last song starts by itself.", AppSettings.btAutoStart) { AppSettings.changeBtAutoStart(it) }
+
             SectionTitle("Downloads")
             SwitchRow(
                 "Background downloads",
@@ -122,6 +125,8 @@ fun SettingsScreen(onBack: () -> Unit) {
                 "Adds the songs you play and like here to your YouTube Music history, so its recommendations follow what you listen to. Needs the sign-in above. Downloaded songs count when they came from YouTube.",
                 AppSettings.syncYtm && signedIn,
             ) { if (signedIn) AppSettings.changeSyncYtm(it) else YtAccount.start() }
+
+            BackupSection()
 
             SectionTitle("App updates")
             val upStatus = com.scell.moonlight.player.AppUpdate.status
