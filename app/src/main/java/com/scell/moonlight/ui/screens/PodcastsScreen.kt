@@ -88,6 +88,8 @@ fun PodcastChannelScreen(channelId: String, onBack: () -> Unit) {
                                 "failed" -> "Failed: " + ep.message.ifEmpty { "tap to try again" }
                                 else -> "Tap to download"
                             }
+                            androidx.compose.runtime.key(ep.videoId) {
+                            EpisodeSwipe(c.id, ep) {
                             Row(
                                 Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp))
                                     .clickable(role = Role.Button) {
@@ -107,6 +109,8 @@ fun PodcastChannelScreen(channelId: String, onBack: () -> Unit) {
                                     "Listened", color = tint.muted, fontSize = 12.sp,
                                     modifier = Modifier.clickable(role = Role.Button) { PodcastHub.markListened(c.id, ep.videoId) }.padding(8.dp),
                                 )
+                            }
+                            }
                             }
                         }
                         if (c.hidden > 0) Text("${c.hidden} listened, hidden", color = tint.muted, fontSize = 12.sp, modifier = Modifier.padding(top = 2.dp))
@@ -183,5 +187,42 @@ fun PodcastChannelRow(c: PodcastHub.Channel, trailing: @Composable () -> Unit = 
             Text(if (n == 0) "Nothing new" else "$n to listen to", color = tint.muted, fontSize = 13.sp)
         }
         trailing()
+    }
+}
+
+
+/**
+ * Swipe an episode: to the left downloads it; to the right deletes the download (if there is one) and marks the episode
+ * listened, which hides it and lets the next older one take its place.
+ */
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
+@Composable
+private fun EpisodeSwipe(channelId: String, ep: PodcastHub.Episode, content: @Composable () -> Unit) {
+    val tint = LocalTint.current
+    val canDownload = ep.state != "done" && ep.state != "queued" && ep.state != "downloading"
+    val state = androidx.compose.material3.rememberSwipeToDismissBoxState(
+        confirmValueChange = { v ->
+            when (v) {
+                androidx.compose.material3.SwipeToDismissBoxValue.EndToStart -> { if (canDownload) PodcastHub.download(channelId, ep.videoId); false }
+                androidx.compose.material3.SwipeToDismissBoxValue.StartToEnd -> { PodcastHub.dismissEpisode(channelId, ep); true }
+                else -> false
+            }
+        },
+    )
+    androidx.compose.material3.SwipeToDismissBox(
+        state = state,
+        backgroundContent = {
+            val toRight = state.dismissDirection == androidx.compose.material3.SwipeToDismissBoxValue.StartToEnd
+            Box(
+                Modifier.fillMaxSize().padding(horizontal = 20.dp),
+                contentAlignment = if (toRight) Alignment.CenterStart else Alignment.CenterEnd,
+            ) {
+                if (state.dismissDirection != androidx.compose.material3.SwipeToDismissBoxValue.Settled) {
+                    Icon(if (toRight) MoonIcons.Check else MoonIcons.Download, if (toRight) "Mark listened" else "Download", tint = tint.accent, modifier = Modifier.size(26.dp))
+                }
+            }
+        },
+    ) {
+        Box(Modifier.background(tint.bg)) { content() }
     }
 }

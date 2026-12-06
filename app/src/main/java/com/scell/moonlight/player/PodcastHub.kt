@@ -134,6 +134,14 @@ object PodcastHub {
     }
 
     fun remove(channelId: String) { Thread { manager().removeChannel(channelId); main.post { refresh() } }.start() }
+    /** Swiped away: the download (if any) is deleted and the episode counts as listened, so it is hidden. */
+    fun dismissEpisode(channelId: String, ep: Episode) {
+        Thread {
+            if (ep.state == "done") try { manager().deleteEpisode(channelId, ep.videoId) } catch (e: Exception) { /* hidden anyway */ }
+            main.post { markListened(channelId, ep.videoId) }
+        }.start()
+    }
+
     fun download(channelId: String, videoId: String) { Thread { manager().download(channelId, videoId); main.post { refresh() } }.start() }
     fun setAuto(channelId: String, on: Boolean) { Thread { manager().setAutoDownload(channelId, on); main.post { refresh() } }.start() }
     fun setWifi(channelId: String, on: Boolean) { Thread { manager().setWifiOnly(channelId, on); main.post { refresh() } }.start() }
