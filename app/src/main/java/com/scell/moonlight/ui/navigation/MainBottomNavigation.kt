@@ -54,7 +54,7 @@ fun BottomChrome(navController: NavHostController, modifier: Modifier = Modifier
     val current = backStack?.destination?.route
     val state = PlayerController.state
     val tint = LocalTint.current
-    if (current == Routes.Settings.route) return      // a full page, like Spotui's settings: no dock
+    if (current == Routes.Settings.route || current == Routes.NowPlaying.route) return      // a full page, like Spotui's settings: no dock
 
     Column(modifier = modifier.fillMaxWidth()) {
         // A short fade so lists dim out gradually instead of being cut off by the bar.
@@ -73,7 +73,7 @@ fun BottomChrome(navController: NavHostController, modifier: Modifier = Modifier
                 enter = fadeIn(tween(100)),
                 exit = fadeOut(tween(100)),
             ) {
-                MiniPlayer(state = state, onOpen = { navController.navigateToTab(Routes.NowPlaying) })
+                MiniPlayer(state = state, onOpen = { navController.navigate(Routes.NowPlaying.route) { launchSingleTop = true } })
             }
 
             Row(

@@ -121,6 +121,11 @@ fun SettingsScreen(onBack: () -> Unit, onOpenPodcasts: () -> Unit = {}, onOpenSp
                 }
 
                 SwitchRow("Start with Bluetooth", "When the app opens with headphones, a speaker or a car connected over Bluetooth, the last song starts by itself.", AppSettings.btAutoStart) { AppSettings.changeBtAutoStart(it) }
+                Text("Share button", color = tint.text, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 12.dp))
+                Text("What the share button on Now playing sends.", color = tint.muted, fontSize = 12.sp)
+                ChoiceRow("The song file", AppSettings.shareMode == "file") { AppSettings.changeShareMode("file") }
+                ChoiceRow("Its YouTube link", AppSettings.shareMode == "link") { AppSettings.changeShareMode("link") }
+                ChoiceRow("Its name and artist as text", AppSettings.shareMode == "name") { AppSettings.changeShareMode("name") }
                 }
                 "Downloads" -> {
                 SwitchRow(

@@ -27,6 +27,9 @@ object AppSettings {
     /** How many unlistened episodes each podcast channel shows (1 to 10, 3 by default). */
     var podcastShown by mutableStateOf(3)
         private set
+    /** What the share button sends: "file" (the song file), "link" (its YouTube link) or "name" (title and artist as text). */
+    var shareMode by mutableStateOf("file")
+        private set
     var btAutoStart by mutableStateOf(true)
         private set
     /** The light theme (the classic app's "Light mode"): fixed light colours, no cover tint. */
@@ -59,6 +62,7 @@ object AppSettings {
         randomComets = p.getBoolean("randomComets", true)
         coverTint = p.getBoolean("coverTint", true)
         btAutoStart = p.getBoolean("btAutoStart", true)
+        shareMode = p.getString("shareMode", "file") ?: "file"
         podcastShown = p.getInt("podcastShown", 3).coerceIn(1, 10)
         lightMode = p.getBoolean("lightMode", false)
         accentColor = p.getInt("accentColor", 0)
@@ -77,6 +81,7 @@ object AppSettings {
     fun changeLightMode(on: Boolean) { lightMode = on; prefs?.edit()?.putBoolean("lightMode", on)?.apply() }
     fun changeAccentColor(argb: Int) { accentColor = argb; prefs?.edit()?.putInt("accentColor", argb)?.apply() }
     fun changePodcastShown(n: Int) { podcastShown = n.coerceIn(1, 10); prefs?.edit()?.putInt("podcastShown", podcastShown)?.apply() }
+    fun changeShareMode(m: String) { shareMode = m; prefs?.edit()?.putString("shareMode", m)?.apply() }
     fun changeBtAutoStart(on: Boolean) { btAutoStart = on; prefs?.edit()?.putBoolean("btAutoStart", on)?.apply() }
     fun changeCoverTint(on: Boolean) { coverTint = on; prefs?.edit()?.putBoolean("coverTint", on)?.apply() }
     fun changeCrossfade(seconds: Int) { crossfadeSeconds = seconds.coerceIn(0, 12); prefs?.edit()?.putInt("crossfadeSeconds", crossfadeSeconds)?.apply() }

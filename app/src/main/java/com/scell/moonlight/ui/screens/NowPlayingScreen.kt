@@ -4,6 +4,8 @@ import android.graphics.BitmapFactory
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -76,24 +78,38 @@ fun NowPlayingScreen(onBack: () -> Unit) {
     var showMore by remember { mutableStateOf(false) }
     var showQueue by remember { mutableStateOf(false) }
 
-    Column(Modifier.fillMaxSize().statusBarsPadding()) {
+    val vm = com.scell.moonlight.ui.activityViewModel()
+    val listName by vm.selectedList.collectAsState()
+    val context = androidx.compose.ui.platform.LocalContext.current
+    Column(
+        Modifier.fillMaxSize()
+            .background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(androidx.compose.ui.graphics.lerp(tint.bg, tint.accent, 0.35f), tint.bg)))
+            .statusBarsPadding().navigationBarsPadding(),
+    ) {
         // Top bar: back chevron, the list the song is playing from, and a spacer where "..." goes later.
         Row(
             Modifier.fillMaxWidth().height(52.dp).padding(horizontal = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             IconTap(MoonIcons.ChevDown, "Back to songs", tint.text, onBack)
-            Text(
-                "All songs",
-                modifier = Modifier.weight(1f),
-                textAlign = TextAlign.Center,
-                color = tint.text,
-                fontSize = 12.sp,
-                fontWeight = FontWeight.Bold,
-                letterSpacing = 0.3.sp,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
+            val episode = track != null && com.scell.moonlight.player.PodcastHub.isEpisode(track.id)
+            val source = when {
+                track == null -> ""
+                episode -> "Playing from Podcast"
+                com.scell.moonlight.player.YtStream.isOnline(track.id) -> "Playing from YouTube Music"
+                listName != null -> "Playing from Playlist"
+                else -> "Playing from Library"
+            }
+            val sourceName = when {
+                track == null -> ""
+                episode -> track.artist
+                com.scell.moonlight.player.YtStream.isOnline(track.id) -> "Similar songs"
+                else -> listName ?: "All songs"
+            }
+            Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
+                Text(source, color = tint.text, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(sourceName, color = tint.text, fontSize = 15.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
             IconTap(MoonIcons.More, "More", tint.text) { showMore = true }
         }
         if (showMore) PlayerSheet(onDismiss = { showMore = false }, onOpenQueue = { showMore = false; showQueue = true })
@@ -102,7 +118,7 @@ fun NowPlayingScreen(onBack: () -> Unit) {
         Column(
             Modifier.widthIn(max = 440.dp).fillMaxWidth().align(Alignment.CenterHorizontally).padding(horizontal = 24.dp),
         ) {
-            CoverPager(Modifier.padding(top = 6.dp, bottom = 30.dp))
+            CoverPager(Modifier.padding(top = 10.dp, bottom = 28.dp))
 
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
@@ -127,11 +143,15 @@ fun NowPlayingScreen(onBack: () -> Unit) {
                 if (track != null) {
                     val likedIds by SongMemory.liked.collectAsState()
                     val liked = track.id in likedIds
-                    IconTap(
-                        if (liked) MoonIcons.HeartFilled else MoonIcons.Heart,
-                        if (liked) "Remove from Liked" else "Like",
-                        if (liked) tint.accent else tint.text,
-                    ) { SongMemory.toggleLike(track) }
+                    Box(
+                        contentAlignment = Alignment.Center,
+                        modifier = Modifier.size(40.dp).clip(CircleShape)
+                            .background(if (liked) tint.accent else Color.Transparent)
+                            .border(2.dp, if (liked) tint.accent else tint.text, CircleShape)
+                            .clickable(role = Role.Button) { SongMemory.toggleLike(track) },
+                    ) {
+                        Icon(if (liked) MoonIcons.Check else MoonIcons.Plus, if (liked) "Remove from Liked" else "Like", tint = if (liked) tint.bg else tint.text, modifier = Modifier.size(22.dp))
+                    }
                 }
             }
 
@@ -192,6 +212,14 @@ fun NowPlayingScreen(onBack: () -> Unit) {
                 if (state.repeat == Repeat.OFF) tint.text else tint.accent,
             ) { PlayerController.cycleRepeat() }
         }
+        Row(
+            Modifier.widthIn(max = 440.dp).fillMaxWidth().align(Alignment.CenterHorizontally).padding(top = 22.dp).padding(horizontal = 24.dp),
+            horizontalArrangement = Arrangement.End,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            if (track != null) IconTap(MoonIcons.Share, "Share", tint.text) { com.scell.moonlight.player.ShareAction.share(context, track) }
+            IconTap(MoonIcons.Queue, "Queue", tint.text) { showQueue = true }
+        }
     }
 }
 
@@ -241,8 +269,8 @@ private fun CoverPager(modifier: Modifier = Modifier) {
             contentAlignment = Alignment.Center,
             modifier = (if (wide) Modifier.fillMaxWidth().aspectRatio(16f / 9f) else Modifier.fillMaxSize())
                 .androidxPointerDoubleTap { openOnYouTube(context) }
-                .shadow(14.dp, RoundedCornerShape(if (wide) 8.dp else 2.dp))
-                .clip(RoundedCornerShape(if (wide) 8.dp else 2.dp))
+                .shadow(14.dp, RoundedCornerShape(12.dp))
+                .clip(RoundedCornerShape(12.dp))
                 .background(tint.text.copy(alpha = 0.12f)),
         ) {
             val art by produceState<ImageBitmap?>(null, id) {

@@ -11,6 +11,7 @@ sealed class Routes(val route: String, val label: String, val icon: ImageVector)
     data object Home : Routes("home", "Home", MoonIcons.Home)
     data object Songs : Routes("songs", "Songs", MoonIcons.MoonMusic)
     data object Search : Routes("search", "Search", MoonIcons.Search)
+    /** Not a tab: the mini player opens it, sliding up over everything. */
     data object NowPlaying : Routes("now_playing", "Now playing", MoonIcons.Headphones)
     data object Download : Routes("download", "Download", MoonIcons.Download)
 
@@ -20,6 +21,6 @@ sealed class Routes(val route: String, val label: String, val icon: ImageVector)
     companion object {
         // A getter, not a stored value: the objects above extend Routes, so initialising Routes.Home runs this
         // companion first, and a stored list would capture Home/Songs/... while they are still null.
-        val tabs: List<Routes> get() = listOf(Home, Songs, Search, NowPlaying, Download)
+        val tabs: List<Routes> get() = listOf(Home, Songs, Search, Download)
     }
 }
