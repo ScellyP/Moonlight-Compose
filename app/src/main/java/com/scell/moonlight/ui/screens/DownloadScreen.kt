@@ -279,7 +279,8 @@ private fun Stage(playlists: List<String>, vm: PlayerViewModel) {
                     else -> ""
                 }
                 if (hint.isNotEmpty()) Text(hint, color = tint.muted, fontSize = 13.sp)
-                val similar = remember(text, tracks) { com.scell.moonlight.player.SongSimilarity.find(text, tracks) }
+                val allTracks by vm.tracks.collectAsState()
+                val similar = remember(text, allTracks) { com.scell.moonlight.player.SongSimilarity.find(text, allTracks) }
                 if (similar.isNotEmpty()) {
                     val same = similar.firstOrNull { it.exact }
                     Text(
