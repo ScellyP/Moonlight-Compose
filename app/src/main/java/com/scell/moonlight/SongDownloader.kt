@@ -95,6 +95,13 @@ class SongDownloader private constructor(
             return m.contains("not a bot") || m.contains("sign in to confirm")
         }
 
+        /** Does this failure say that a signed-in account could help? */
+        fun needsAccount(message: String?): Boolean {
+            val m = (message ?: "").lowercase()
+            return isBotCheck(m) || m.contains("sign in") || m.contains("log in") || m.contains("age") && m.contains("restrict") ||
+                m.contains("confirm your age") || m.contains("members-only") || m.contains("private video") || m.contains("members only")
+        }
+
         /** The old music folder (one sub-folder per playlist). Still read, never written to by downloads. */
         const val AUDIO_DIR = "/storage/emulated/0/Novel/Audio"
 
@@ -628,13 +635,27 @@ class SongDownloader private constructor(
                 return@execute
             }
             try {
-                val request = YoutubeDLRequest(url)
-                    .addOption("--flat-playlist")
-                    .addOption("--dump-single-json")
-                    .addOption("--no-warnings")
-                cookiesCopy(appContext.cacheDir)?.let { request.addOption("--cookies", it.absolutePath) }
                 val out = StringBuilder()
-                YoutubeDL.getInstance().execute(request, jobId) { _, _, line -> out.appendLine(line) }
+                // Without the account first; a private playlist (or a refusal) gets one more try with it.
+                for (withAccount in listOf(false, true)) {
+                    val request = YoutubeDLRequest(url)
+                        .addOption("--flat-playlist")
+                        .addOption("--dump-single-json")
+                        .addOption("--no-warnings")
+                    if (withAccount) {
+                        val cookies = cookiesCopy(appContext.cacheDir) ?: break
+                        request.addOption("--cookies", cookies.absolutePath)
+                    }
+                    out.setLength(0)
+                    try {
+                        YoutubeDL.getInstance().execute(request, jobId) { _, _, line -> out.appendLine(line) }
+                        break
+                    } catch (e: YoutubeDL.CanceledException) {
+                        throw e
+                    } catch (e: Exception) {
+                        if (withAccount || cookiesCopy(appContext.cacheDir) == null) throw e
+                    }
+                }
                 val json = org.json.JSONObject(out.toString().trim())
                 val title = json.optString("title", "Playlist")
                 val entries = json.optJSONArray("entries") ?: org.json.JSONArray()
@@ -996,11 +1017,19 @@ class SongDownloader private constructor(
             runDir.listFiles()?.forEach { it.deleteRecursively() }
             if (download(jobId, url, runDir, tmpDir, fallbackClients = true) == null) error = null
         }
+        // Last resort: the signed-in account (needed for age-restricted, members-only or private videos, or a bot check).
+        if (error != null && !isStopped() && needsAccount(error) && cookiesCopy(tmpDir) != null) {
+            for (clients in listOf(false, true)) {
+                runDir.listFiles()?.forEach { it.deleteRecursively() }
+                if (download(jobId, url, runDir, tmpDir, fallbackClients = clients, useCookies = true) == null) { error = null; break }
+                if (isStopped()) break
+            }
+        }
         return error
     }
 
     /** Runs yt-dlp once. Returns null on success, else the message to show. */
-    private fun download(jobId: String, url: String, runDir: File, tmpDir: File, fallbackClients: Boolean = false): String? {
+    private fun download(jobId: String, url: String, runDir: File, tmpDir: File, fallbackClients: Boolean = false, useCookies: Boolean = false): String? {
         // Same settings as the old script: best audio, converted to mp3 (quality 0), metadata and
         // cover art embedded, one video only.
         val request = YoutubeDLRequest(url)
@@ -1020,8 +1049,8 @@ class SongDownloader private constructor(
             .addOption("-P", "temp:" + tmpDir.absolutePath)
             .addOption("-o", "%(title)s.%(ext)s")
             .addOption("--no-warnings")
-        // Your own cookies, when you put a cookies.txt in the Moonlight folder (a copy is used, see COOKIES_FILE).
-        cookiesCopy(tmpDir)?.let { request.addOption("--cookies", it.absolutePath) }
+        // The account's cookies are a fallback, only used on a retry (see [needsAccount]): most songs need no sign-in.
+        if (useCookies) cookiesCopy(tmpDir)?.let { request.addOption("--cookies", it.absolutePath) }
         if (fallbackClients) request.addOption("--extractor-args", FALLBACK_CLIENTS)
         var lastProgressAt = 0L
         return try {

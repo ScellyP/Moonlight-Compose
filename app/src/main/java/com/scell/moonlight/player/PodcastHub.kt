@@ -30,7 +30,7 @@ object PodcastHub {
 
     class Channel(
         val id: String, val name: String, val notify: Boolean, val auto: Boolean, val wifi: Boolean,
-        val keep: Int, val downloaded: Int, val bytes: Long, val shown: List<Episode>, val hidden: Int,
+        val keep: Int, val downloaded: Int, val bytes: Long, val shown: List<Episode>, val hidden: Int, val speed: Double = 1.0,
     )
 
     var channels by mutableStateOf<List<Channel>>(emptyList())
@@ -125,7 +125,7 @@ object PodcastHub {
             out.add(
                 Channel(
                     id, c.optString("name"), c.optBoolean("notify"), c.optBoolean("auto"), c.optBoolean("wifi", true),
-                    c.optInt("keep", 0), c.optInt("downloaded", 0), c.optLong("bytes", 0L), unheard.take(AppSettings.podcastShown), all.size - unheard.size,
+                    c.optInt("keep", 0), c.optInt("downloaded", 0), c.optLong("bytes", 0L), unheard.take(AppSettings.podcastShown), all.size - unheard.size, c.optDouble("speed", 1.0),
                 ),
             )
         }
@@ -174,6 +174,16 @@ object PodcastHub {
     fun setWifi(channelId: String, on: Boolean) { Thread { manager().setWifiOnly(channelId, on); main.post { refresh() } }.start() }
     fun setKeep(channelId: String, count: Int) { Thread { manager().setKeep(channelId, count); main.post { refresh() } }.start() }
     fun deleteDownloads(channelId: String) { Thread { manager().deleteAllDownloads(channelId); main.post { refresh() } }.start() }
+    fun setSpeed(channelId: String, speed: Double) {
+        Thread { manager().setSpeed(channelId, speed); main.post { refresh(); PlayerController.refreshSpeed() } }.start()
+    }
+
+    /** The playback speed chosen for the channel an episode belongs to; 1 for everything else. */
+    fun speedFor(trackId: String?): Float {
+        val name = trackId?.let { byPath[it]?.first } ?: return 1f
+        return (channels.firstOrNull { it.name == name }?.speed ?: 1.0).toFloat().coerceIn(0.5f, 3f)
+    }
+
     fun setNotify(channelId: String, on: Boolean) { Thread { manager().setNotify(channelId, on); main.post { refresh() } }.start() }
 
     /** Plays a downloaded episode, from where it was left. */

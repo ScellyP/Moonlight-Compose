@@ -22,6 +22,7 @@ object SettingsBackup {
             val ctx = context.applicationContext
             val settings = JSONArray()
             for ((k, v) in ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).all) {
+                if (isPrivate(k)) continue
                 val o = JSONObject().put("k", k)
                 when (v) {
                     is Boolean -> o.put("t", "b").put("v", v)
@@ -52,6 +53,12 @@ object SettingsBackup {
             temp.writeText(root.toString(1))
             if (!temp.renameTo(file)) { file.delete(); if (!temp.renameTo(file)) temp.delete() }
         } catch (_: Exception) { /* a missed copy is not worth a crash */ }
+    }
+
+    /** Nothing about the account goes into the copy: after a reinstall the sign-in is asked for again. */
+    private fun isPrivate(key: String): Boolean {
+        val k = key.lowercase()
+        return k == "syncytm" || k.contains("cookie") || k.contains("token") || k.contains("account") || k.contains("login") || k.contains("signin")
     }
 
     private fun read(): JSONObject? = try {
@@ -87,6 +94,7 @@ object SettingsBackup {
         for (i in 0 until arr.length()) {
             val o = arr.optJSONObject(i) ?: continue
             val k = o.optString("k").ifEmpty { continue }
+            if (isPrivate(k)) continue
             when (o.optString("t")) {
                 "b" -> ed.putBoolean(k, o.optBoolean("v"))
                 "i" -> ed.putInt(k, o.optInt("v"))

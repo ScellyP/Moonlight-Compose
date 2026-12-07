@@ -174,6 +174,7 @@ object PlayerController {
 
     fun togglePlay() {
         val c = controller ?: return
+        if (loadingStream && !c.isPlaying) return      // the chosen song is still loading; it starts by itself
         if (c.isPlaying) {
             c.pause()
         } else if (c.currentMediaItem != null && c.playbackState != Player.STATE_ENDED) {
@@ -265,12 +266,24 @@ object PlayerController {
 
     // ---- internals --------------------------------------------------------------------------------
 
+    /** A streamed song is still being looked up: Play must not bring the previous song back meanwhile. */
+    @Volatile private var loadingStream = false
+
+    /** Applies the channel's speed to the episode playing now (after it was changed in the channel options). */
+    fun refreshSpeed() {
+        val c = controller ?: return
+        c.setPlaybackSpeed(PodcastHub.speedFor(state.currentTrack?.id))
+    }
+
     private fun load(id: String) {
         val track = find(id) ?: return
         val c = controller ?: return
         enter(track)
         // A stream needs a moment to be found: stop the old song now, so the screen and the sound agree meanwhile.
-        if (YtStream.isOnline(track.id) && !YtStream.hasLink(track.id)) { PlaybackService.crossfade?.cancel(); c.pause() }
+        // The old item is dropped as well: otherwise Play (also the one on the notification) would resume the previous song.
+        val waiting = YtStream.isOnline(track.id) && !YtStream.hasLink(track.id)
+        if (waiting) { PlaybackService.crossfade?.cancel(); c.pause(); c.clearMediaItems() }
+        loadingStream = waiting
 
         val myToken = ++loadToken
         worker.execute {
@@ -279,6 +292,7 @@ object PlayerController {
             val gain = computeGain(track.id)
             handler.post {
                 if (myToken != loadToken) return@post       // a newer song was picked meanwhile
+                loadingStream = false
                 if (YtStream.isOnline(track.id) && link == null) {
                     appContext?.let { android.widget.Toast.makeText(it, "Could not stream \"${track.title}\"", android.widget.Toast.LENGTH_SHORT).show() }
                     c.pause()
@@ -288,6 +302,7 @@ object PlayerController {
                 c.setMediaItem(buildItem(track, art, link))
                 gainVolume = gain.volume.coerceIn(0f, 1f)
                 c.volume = gainVolume
+                c.setPlaybackSpeed(PodcastHub.speedFor(track.id))
                 resumeFor?.let { (rid, ms) -> if (rid == track.id && ms > 0) c.seekTo(ms); resumeFor = null }
                 PlaybackService.effects?.setBoostDb(gain.boostDb)
                 c.prepare()

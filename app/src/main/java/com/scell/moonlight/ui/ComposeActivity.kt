@@ -187,6 +187,7 @@ class ComposeActivity : ComponentActivity() {
                                 },
                             )
                             com.scell.moonlight.ui.navigation.NowPlayingHost()
+                            com.scell.moonlight.ui.components.StartupDialogs()
                         }
                     }
                 }

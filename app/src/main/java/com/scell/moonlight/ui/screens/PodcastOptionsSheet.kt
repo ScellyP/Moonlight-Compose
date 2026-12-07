@@ -57,6 +57,15 @@ fun PodcastOptionsSheet(c: PodcastHub.Channel, onClose: () -> Unit) {
             PodSwitch("Download new videos automatically", c.auto) { PodcastHub.setAuto(c.id, it) }
             PodSwitch("Only on Wi-Fi", c.wifi) { PodcastHub.setWifi(c.id, it) }
             Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text("Playback speed", color = tint.text, fontSize = 16.sp)
+                    Text("For this channel's episodes. Tap to change.", color = tint.muted, fontSize = 12.sp)
+                }
+                val speeds = listOf(0.75, 1.0, 1.25, 1.5, 1.75, 2.0)
+                val now = speeds.minByOrNull { kotlin.math.abs(it - c.speed) } ?: 1.0
+                PodButton(("%.2f".format(java.util.Locale.US, now).trimEnd('0').trimEnd('.')) + "×") { PodcastHub.setSpeed(c.id, speeds[(speeds.indexOf(now) + 1) % speeds.size]) }
+            }
+            Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text("Keep latest episodes", color = tint.text, fontSize = 16.sp, modifier = Modifier.weight(1f))
                 PodButton(if (c.keep <= 0) "All" else c.keep.toString()) { keepOpen = true }
             }

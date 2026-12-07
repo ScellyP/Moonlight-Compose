@@ -28,10 +28,14 @@ object MoonPhase {
     }
 
     /** SVG path data of the lit part, for a circle of radius [r] at ([cx], [cy]); empty for a new moon. */
-    fun litPath(fraction: Double, cx: Double, cy: Double, r: Double): String {
+    fun litPath(rawFraction: Double, cx: Double, cy: Double, r: Double): String {
+        // The picture follows the name: within a day or two of new, quarter or full the name says so, so the picture
+        // shows exactly that (dark, half, full) instead of the true sliver that is still lit.
+        val index = floor(rawFraction * 8 + 0.5).toInt() % 8
+        val fraction = if (index % 2 == 0) index / 8.0 else rawFraction
         val c = cos(2 * Math.PI * fraction)
         val illum = (1 - c) / 2
-        if (illum < .015) return ""
+        if (illum < .015 || index == 0) return ""
         if (illum > .985) return "M ${cx - r} $cy A $r $r 0 1 1 ${cx + r} $cy A $r $r 0 1 1 ${cx - r} $cy Z"
         val waxing = fraction < .5
         val top = "$cx ${cy - r}"

@@ -19,6 +19,8 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
@@ -68,14 +70,26 @@ fun NowPlayingHost() {
             Box(
                 Modifier.fillMaxSize()
                     .offset { IntOffset(0, (f.value * NowPlayingSheet.heightPx).roundToInt()) }
-                    .clip(RoundedCornerShape(topStart = 18.dp, topEnd = 18.dp))
+                    // Grows out of the mini player: narrower and rounder while it is low, full size when open.
+                    .graphicsLayer {
+                        val grow = 1f - f.value
+                        val sc = 0.92f + 0.08f * grow
+                        scaleX = sc; scaleY = sc
+                        transformOrigin = TransformOrigin(0.5f, 0f)
+                    }
+                    .clip(RoundedCornerShape(topStart = (18f + 10f * f.value).dp, topEnd = (18f + 10f * f.value).dp))
                     .background(tint.bg)
                     .draggable(
                         rememberDraggableState { d -> scope.launch { NowPlayingSheet.dragBy(d) } },
                         Orientation.Vertical,
                         onDragStopped = { v -> scope.launch { NowPlayingSheet.settle(v) } },
                     ),
-            ) { NowPlayingScreen(onBack = { NowPlayingSheet.hide() }) }
+            ) {
+                // The page fades in as the sheet rises, so the first moments show just the card growing.
+                Box(Modifier.fillMaxSize().graphicsLayer { alpha = ((1f - f.value) * 2.2f - 0.2f).coerceIn(0f, 1f) }) {
+                    NowPlayingScreen(onBack = { NowPlayingSheet.hide() })
+                }
+            }
         }
     }
 }
