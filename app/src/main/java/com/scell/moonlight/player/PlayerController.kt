@@ -372,9 +372,22 @@ object PlayerController {
             val gain = computeGain(id)
             handler.post {
                 val c = controller ?: return@post
-                if (state.currentTrack?.id == id) applyGain(c, gain)
+                if (state.currentTrack?.id == id) applyGainSmooth(c, gain, id)
             }
         }
+    }
+
+    /** A correction that arrives mid-song (the song finished measuring): slide the volume over half a second. */
+    private fun applyGainSmooth(c: MediaController, g: Gain, id: String) {
+        val xf = PlaybackService.crossfade
+        val target = g.volume.coerceIn(0f, 1f)
+        if (xf != null && xf.isActive()) { applyGain(c, g); return }
+        val start = c.volume
+        gainVolume = target
+        PlaybackService.effects?.setBoostDb(g.boostDb)
+        for (i in 1..10) handler.postDelayed({
+            if (state.currentTrack?.id == id && controller === c) c.volume = start + (target - start) * i / 10f
+        }, i * 50L)
     }
 
     // ---- crossfade --------------------------------------------------------------------------------

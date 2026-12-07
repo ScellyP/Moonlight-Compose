@@ -51,5 +51,13 @@ object LoudnessStore {
         } catch (e: Exception) {}
     }
 
+    /** Forget songs that are no longer in the library. */
+    fun prune(valid: Set<String>) {
+        if (valid.isEmpty()) return
+        var changed = false
+        for (k in map.keys.toList()) if (k !in valid) { map.remove(k); changed = true }
+        if (changed) save()
+    }
+
     fun count(): Int = map.values.count { !it.lufs.isNaN() }
 }

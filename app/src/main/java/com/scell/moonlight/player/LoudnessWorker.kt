@@ -38,6 +38,7 @@ object LoudnessWorker {
             byAlbum.getOrPut(key) { ArrayList() }.add(t.id); of[t.id] = key
         }
         albumPaths = byAlbum; albumOf = of
+        scope.launch { LoudnessStore.prune(list.map { File(it.id).absolutePath }.toSet()) }
         if (AppSettings.autoAnalyse && AppSettings.gainMode != "off") start(false)
     }
 
@@ -91,12 +92,12 @@ object LoudnessWorker {
     fun stop() { job?.cancel() }
 
     /** A song is about to play without a measurement: measure it now (after the song being measured, if any). */
-    fun measureSoon(path: String) {
-        if (!AppSettings.autoAnalyse || !pending.add(path)) return
+    fun measureSoon(path: String, force: Boolean = false) {
+        if ((!force && !AppSettings.autoAnalyse) || !pending.add(path)) return
         scope.launch {
             try {
                 Process.setThreadPriority(Process.THREAD_PRIORITY_BACKGROUND)
-                if (!LoudnessStore.needs(File(path), false)) return@launch
+                if (!LoudnessStore.needs(File(path), force)) return@launch
                 measureOne(path); LoudnessStore.save()
                 PlayerController.refreshGain()
             } finally { pending.remove(path) }

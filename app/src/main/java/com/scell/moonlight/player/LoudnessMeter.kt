@@ -40,6 +40,25 @@ object LoudnessMeter {
         return Biquad(1.0, -2.0, 1.0, 2.0 * (k * k - 1.0) / a0, (1.0 - k / q + k * k) / a0)
     }
 
+    /** Estimates the true peak: the highest sample, and the values between samples (cubic interpolation) near the top. */
+    private class TruePeak {
+        var peak = 0.0
+        private var a = 0.0; private var b = 0.0; private var c = 0.0; private var d = 0.0
+        fun push(x: Double) {
+            a = b; b = c; c = d; d = x
+            val m = Math.max(Math.abs(b), Math.abs(c))
+            if (m > peak) peak = m
+            if (m > 0.5) {
+                var t = 0.25
+                while (t < 1.0) {
+                    val v = 0.5 * (2 * b + (-a + c) * t + (2 * a - 5 * b + 4 * c - d) * t * t + (-a + 3 * b - 3 * c + d) * t * t * t)
+                    val av = Math.abs(v); if (av > peak) peak = av
+                    t += 0.25
+                }
+            }
+        }
+    }
+
     fun measure(path: String, active: () -> Boolean = { true }): Result? {
         val ex = MediaExtractor()
         var codec: MediaCodec? = null
@@ -80,69 +99,59 @@ object LoudnessMeter {
             val info = MediaCodec.BufferInfo()
             var inDone = false
             var outDone = false
+            var tp = Array(channels) { TruePeak() }
+
+            // One sample frame (all channels) has been filtered: add it to the current 100 ms sub-block.
+            fun endFrame(e: Double) {
+                subSum += e
+                if (++subCount >= sub) {
+                    last4[head] = subSum / sub; head = (head + 1) and 3; if (filled < 4) filled++
+                    if (filled == 4) blocks.add((last4[0] + last4[1] + last4[2] + last4[3]) / 4.0)
+                    subSum = 0.0; subCount = 0
+                }
+            }
+
             while (!outDone) {
                 if (!active()) return null
-                if (!inDone) {
-                    val i = codec.dequeueInputBuffer(10_000)
-                    if (i >= 0) {
-                        val buf = codec.getInputBuffer(i)!!
-                        val n = ex.readSampleData(buf, 0)
-                        if (n < 0) { codec.queueInputBuffer(i, 0, 0, 0, MediaCodec.BUFFER_FLAG_END_OF_STREAM); inDone = true }
-                        else { codec.queueInputBuffer(i, 0, n, ex.sampleTime, 0); ex.advance() }
-                    }
+                var fed = false
+                while (!inDone) {                                   // hand the decoder as much input as it will take
+                    val i = codec.dequeueInputBuffer(0)
+                    if (i < 0) break
+                    val buf = codec.getInputBuffer(i)!!
+                    val n = ex.readSampleData(buf, 0)
+                    if (n < 0) { codec.queueInputBuffer(i, 0, 0, 0, MediaCodec.BUFFER_FLAG_END_OF_STREAM); inDone = true }
+                    else { codec.queueInputBuffer(i, 0, n, ex.sampleTime, 0); ex.advance() }
+                    fed = true
                 }
-                val o = codec.dequeueOutputBuffer(info, 10_000)
+                val o = codec.dequeueOutputBuffer(info, if (fed) 0 else 4_000)
                 if (o == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED) {
                     val nf = codec.outputFormat
                     if (nf.containsKey(MediaFormat.KEY_CHANNEL_COUNT)) channels = nf.getInteger(MediaFormat.KEY_CHANNEL_COUNT)
                     if (nf.containsKey(MediaFormat.KEY_SAMPLE_RATE)) rate = nf.getInteger(MediaFormat.KEY_SAMPLE_RATE)
                     float = nf.containsKey(MediaFormat.KEY_PCM_ENCODING) && nf.getInteger(MediaFormat.KEY_PCM_ENCODING) == 4
-                    setup()
+                    setup(); tp = Array(channels) { TruePeak() }
                 } else if (o >= 0) {
                     if (info.size > 0) {
                         val bb = codec.getOutputBuffer(o)!!.order(ByteOrder.LITTLE_ENDIAN)
                         bb.position(info.offset); bb.limit(info.offset + info.size)
                         val frames = info.size / (channels * (if (float) 4 else 2))
-                        if (float) {
-                            val fb = bb.asFloatBuffer()
-                            for (n in 0 until frames) {
-                                var e = 0.0
-                                for (c in 0 until channels) {
-                                    val x = fb.get().toDouble()
-                                    val ax = Math.abs(x); if (ax > peak) peak = ax
-                                    val y = f2[c].run(f1[c].run(x))
-                                    e += weights[c] * y * y
-                                }
-                                subSum += e
-                                if (++subCount >= sub) {
-                                    last4[head] = subSum / sub; head = (head + 1) and 3; if (filled < 4) filled++
-                                    if (filled == 4) blocks.add((last4[0] + last4[1] + last4[2] + last4[3]) / 4.0)
-                                    subSum = 0.0; subCount = 0
-                                }
+                        val fb = if (float) bb.asFloatBuffer() else null
+                        val sb = if (float) null else bb.asShortBuffer()
+                        for (n in 0 until frames) {
+                            var e = 0.0
+                            for (c in 0 until channels) {
+                                val x = if (fb != null) fb.get().toDouble() else sb!!.get() / 32768.0
+                                tp[c].push(x)
+                                e += weights[c] * f2[c].run(f1[c].run(x)).let { it * it }
                             }
-                        } else {
-                            val sb = bb.asShortBuffer()
-                            for (n in 0 until frames) {
-                                var e = 0.0
-                                for (c in 0 until channels) {
-                                    val x = sb.get() / 32768.0
-                                    val ax = Math.abs(x); if (ax > peak) peak = ax
-                                    val y = f2[c].run(f1[c].run(x))
-                                    e += weights[c] * y * y
-                                }
-                                subSum += e
-                                if (++subCount >= sub) {
-                                    last4[head] = subSum / sub; head = (head + 1) and 3; if (filled < 4) filled++
-                                    if (filled == 4) blocks.add((last4[0] + last4[1] + last4[2] + last4[3]) / 4.0)
-                                    subSum = 0.0; subCount = 0
-                                }
-                            }
+                            endFrame(e)
                         }
                     }
                     if (info.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM != 0) outDone = true
                     codec.releaseOutputBuffer(o, false)
                 }
             }
+            for (t in tp) if (t.peak > peak) peak = t.peak
             if (blocks.isEmpty()) return null
             val absGate = Math.pow(10.0, (-70.0 + 0.691) / 10.0)
             var sum = 0.0; var n = 0

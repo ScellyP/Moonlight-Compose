@@ -123,11 +123,26 @@ fun SongSheet(
                     if (track.artist.isNotEmpty()) {
                         Text(track.artist, color = tint.muted, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
+                    if (!YtStream.isOnline(track.id)) {
+                        val w = com.scell.moonlight.player.LoudnessWorker
+                        val m = remember(w.done, w.lastInfo) { com.scell.moonlight.player.LoudnessStore.get(java.io.File(track.id)) }
+                        Text(
+                            if (m != null) "Loudness %.1f LUFS, peak %.1f dB".format(m.lufs, m.peakDb) else "Loudness not measured yet",
+                            color = tint.muted, fontSize = 12.sp, maxLines = 1,
+                        )
+                    }
                 }
             }
             when (page) {
                 Page.MENU -> {
                     SheetRow(MoonIcons.Pencil, "Edit song info") { page = Page.EDIT }
+                    if (!YtStream.isOnline(track.id) && com.scell.moonlight.player.LoudnessStore.get(java.io.File(track.id)) == null) {
+                        SheetRow(MoonIcons.Refresh, "Measure loudness") {
+                            com.scell.moonlight.player.LoudnessWorker.measureSoon(track.id, force = true)
+                            say("Measuring in the background")
+                            onDismiss()
+                        }
+                    }
                     SheetRow(MoonIcons.Share, "Share song") {
                         if (!SongOps.share(context, track)) say("Could not share this song")
                         onDismiss()
