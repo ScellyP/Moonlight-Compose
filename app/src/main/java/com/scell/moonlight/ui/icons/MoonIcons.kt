@@ -66,6 +66,7 @@ object MoonIcons {
         )
     }
 
+    val Timer: ImageVector by lazy { build("timer", false, "M4.5 13.5a7.5 7.5 0 1 0 15 0a7.5 7.5 0 1 0 -15 0", "M12 13.5V9.5", "M10 3h4", "M12 3v3") }
     val Download: ImageVector by lazy { build("download", false, "M12 4.5v10.2M7.6 10.4 12 14.8l4.4-4.4M5 19.5h14") }
 
     val PlaySolid: ImageVector by lazy {

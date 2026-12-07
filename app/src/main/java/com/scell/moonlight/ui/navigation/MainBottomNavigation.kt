@@ -7,6 +7,10 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.gestures.Orientation
+import androidx.compose.foundation.gestures.draggable
+import androidx.compose.foundation.gestures.rememberDraggableState
+import kotlinx.coroutines.launch
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -73,7 +77,14 @@ fun BottomChrome(navController: NavHostController, modifier: Modifier = Modifier
                 enter = fadeIn(tween(100)),
                 exit = fadeOut(tween(100)),
             ) {
-                MiniPlayer(state = state, onOpen = { navController.navigate(Routes.NowPlaying.route) { launchSingleTop = true } })
+                val dragScope = androidx.compose.runtime.rememberCoroutineScope()
+                Box(
+                    Modifier.draggable(
+                        rememberDraggableState { d -> dragScope.launch { NowPlayingSheet.dragBy(d) } },
+                        Orientation.Vertical,
+                        onDragStopped = { v -> dragScope.launch { NowPlayingSheet.settle(v) } },
+                    ),
+                ) { MiniPlayer(state = state, onOpen = { NowPlayingSheet.show() }) }
             }
 
             Row(

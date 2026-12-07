@@ -4,6 +4,7 @@ import android.graphics.BitmapFactory
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.clickable
@@ -70,6 +71,7 @@ import com.scell.moonlight.ui.components.PlayerSheet
  * five transport buttons. Like, Add to playlist, the "..." sheet, A-B repeat, volume and sleep come back with
  * the song menu and settings stages.
  */
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun NowPlayingScreen(onBack: () -> Unit) {
     val state = PlayerController.state
@@ -77,6 +79,7 @@ fun NowPlayingScreen(onBack: () -> Unit) {
     val track = state.currentTrack
     var showMore by remember { mutableStateOf(false) }
     var showQueue by remember { mutableStateOf(false) }
+    var showSleep by remember { mutableStateOf(false) }
 
     val vm = com.scell.moonlight.ui.activityViewModel()
     val listName by vm.selectedList.collectAsState()
@@ -114,11 +117,12 @@ fun NowPlayingScreen(onBack: () -> Unit) {
         }
         if (showMore) PlayerSheet(onDismiss = { showMore = false }, onOpenQueue = { showMore = false; showQueue = true })
         if (showQueue) com.scell.moonlight.ui.components.QueueSheet(onDismiss = { showQueue = false })
+        if (showSleep) com.scell.moonlight.ui.components.SleepTimerSheet(onDismiss = { showSleep = false })
 
         Column(
             Modifier.widthIn(max = 440.dp).fillMaxWidth().align(Alignment.CenterHorizontally).padding(horizontal = 24.dp),
         ) {
-            CoverPager(Modifier.padding(top = 10.dp, bottom = 28.dp))
+            CoverPager(Modifier.padding(top = 20.dp, bottom = 40.dp))
 
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
@@ -129,7 +133,8 @@ fun NowPlayingScreen(onBack: () -> Unit) {
                         fontWeight = FontWeight.Bold,
                         lineHeight = 27.sp,
                         maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
+                        overflow = TextOverflow.Clip,
+                        modifier = Modifier.basicMarquee(),
                     )
                     Text(
                         if (track != null) track.artist else "Pick a star below",
@@ -143,7 +148,8 @@ fun NowPlayingScreen(onBack: () -> Unit) {
                 if (track != null) {
                     val likedIds by SongMemory.liked.collectAsState()
                     val liked = track.id in likedIds
-                    Box(
+                    // Only a liked song shows the green check (tap to remove); there is no plus.
+                    if (liked) Box(
                         contentAlignment = Alignment.Center,
                         modifier = Modifier.size(40.dp).clip(CircleShape)
                             .background(if (liked) tint.accent else Color.Transparent)
@@ -207,18 +213,36 @@ fun NowPlayingScreen(onBack: () -> Unit) {
             }
             TransportButton(MoonIcons.NextSolid, "Next track", 32.dp, tint.text, Modifier.alpha(if (state.nextReady) idle else 0.3f)) { PlayerController.next() }
             TransportButton(
-                if (state.repeat == Repeat.ONE) MoonIcons.RepeatOne else MoonIcons.Repeat,
-                "Repeat", 24.dp,
-                if (state.repeat == Repeat.OFF) tint.text else tint.accent,
-            ) { PlayerController.cycleRepeat() }
+                MoonIcons.Timer, "Sleep timer", 24.dp,
+                if (com.scell.moonlight.player.SleepTimer.minutes == com.scell.moonlight.player.SleepTimer.OFF) tint.text else tint.accent,
+            ) { showSleep = true }
         }
         Row(
             Modifier.widthIn(max = 440.dp).fillMaxWidth().align(Alignment.CenterHorizontally).padding(top = 22.dp).padding(horizontal = 24.dp),
-            horizontalArrangement = Arrangement.End,
+            horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            if (track != null) IconTap(MoonIcons.Share, "Share", tint.text) { com.scell.moonlight.player.ShareAction.share(context, track) }
-            IconTap(MoonIcons.Queue, "Queue", tint.text) { showQueue = true }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                TransportButton(
+                    if (state.repeat == Repeat.ONE) MoonIcons.RepeatOne else MoonIcons.Repeat,
+                    "Repeat", 24.dp,
+                    if (state.repeat == Repeat.OFF) tint.text else tint.accent,
+                ) { PlayerController.cycleRepeat() }
+                // A streamed song can be downloaded right here.
+                if (track != null && com.scell.moonlight.player.YtStream.isOnline(track.id)) IconTap(MoonIcons.Download, "Download", tint.text) {
+                    val t = com.scell.moonlight.YtMusicBrowse.Track(
+                        track.title, track.artist, track.album.ifBlank { null }, null,
+                        com.scell.moonlight.player.YtStream.videoIdOf(track.id), com.scell.moonlight.player.YtStream.coverUrl(track.id),
+                    )
+                    val folder = track.artist.takeIf { it.isNotEmpty() && it != "Unknown" } ?: "Songs"
+                    val ok = com.scell.moonlight.player.Ytm.download(context.applicationContext, listOf(t), folder)
+                    android.widget.Toast.makeText(context, if (ok) "Download started" else "Could not start the download", android.widget.Toast.LENGTH_SHORT).show()
+                }
+            }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                if (track != null) IconTap(MoonIcons.Share, "Share", tint.text) { com.scell.moonlight.player.ShareAction.share(context, track) }
+                IconTap(MoonIcons.Queue, "Queue", tint.text) { showQueue = true }
+            }
         }
     }
 }

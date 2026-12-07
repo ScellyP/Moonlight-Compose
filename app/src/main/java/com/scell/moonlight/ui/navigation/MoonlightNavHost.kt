@@ -16,7 +16,6 @@ import com.scell.moonlight.MainActivity
 import com.scell.moonlight.ui.activityViewModel
 import com.scell.moonlight.ui.screens.DownloadScreen
 import com.scell.moonlight.ui.screens.HomeScreen
-import com.scell.moonlight.ui.screens.NowPlayingScreen
 import com.scell.moonlight.ui.screens.PlaceholderScreen
 import com.scell.moonlight.ui.screens.SearchScreen
 import com.scell.moonlight.ui.screens.SettingsScreen
@@ -62,11 +61,6 @@ fun MoonlightNavHost(navController: NavHostController, modifier: Modifier = Modi
                 navController.navigateToTab(Routes.Songs)
             })
         }
-        composable(
-            Routes.NowPlaying.route,
-            enterTransition = { androidx.compose.animation.slideInVertically(androidx.compose.animation.core.tween(280)) { it } },
-            popExitTransition = { androidx.compose.animation.slideOutVertically(androidx.compose.animation.core.tween(240)) { it } },
-        ) { NowPlayingScreen(onBack = { navController.popBackStack() }) }
         composable(Routes.Download.route) { DownloadScreen() }
         composable(Routes.Settings.route) { SettingsScreen(
             onBack = { navController.popBackStack() },

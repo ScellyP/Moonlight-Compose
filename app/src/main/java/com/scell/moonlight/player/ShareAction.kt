@@ -11,9 +11,10 @@ object ShareAction {
     fun share(context: Context, track: Track) {
         val app = context.applicationContext
         fun say(text: String) = Toast.makeText(app, text, Toast.LENGTH_SHORT).show()
-        when (AppSettings.shareMode) {
+        val mode = if (AppSettings.shareMode == "file" && YtStream.isOnline(track.id)) "link" else AppSettings.shareMode
+        when (mode) {
             "link" -> Thread {
-                val id = PodcastHub.videoIdOf(track.id) ?: try { YtSync.videoIdFor(track) } catch (e: Exception) { null }
+                val id = PodcastHub.videoIdOf(track.id) ?: (if (YtStream.isOnline(track.id)) YtStream.videoIdOf(track.id) else null) ?: try { YtSync.videoIdFor(track) } catch (e: Exception) { null }
                 Handler(Looper.getMainLooper()).post {
                     if (id == null) say("This song has no YouTube link") else sendText(context, "https://youtu.be/$id")
                 }

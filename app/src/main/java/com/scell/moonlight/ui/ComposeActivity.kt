@@ -173,6 +173,7 @@ class ComposeActivity : ComponentActivity() {
                                     chromeHeight = with(density) { it.height.toDp() }
                                 },
                             )
+                            com.scell.moonlight.ui.navigation.NowPlayingHost()
                         }
                     }
                 }
