@@ -35,7 +35,7 @@ fun DuplicateSection() {
     )
     Text(
         DuplicateReview.message.ifEmpty { "Songs with the same title, artist and length, or from the same link. A copy is moved to Moonlight/Duplicates, never deleted." },
-        color = tint.muted, fontSize = 12.sp,
+        color = tint.muted, fontSize = 13.sp,
     )
 
     DuplicateReview.queue.firstOrNull()?.let { p ->

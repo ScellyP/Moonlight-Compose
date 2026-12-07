@@ -1,5 +1,7 @@
 package com.scell.moonlight.ui.screens
 
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.border
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
@@ -101,23 +103,23 @@ fun SettingsScreen(onBack: () -> Unit, onOpenPodcasts: () -> Unit = {}, onOpenSp
                 val xf = AppSettings.crossfadeSeconds
                 Column(Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text("Crossfade", color = tint.text, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                        Text("Crossfade", color = tint.text, fontSize = 17.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
                         Text(if (xf == 0) "Off" else "$xf s", color = tint.muted, fontSize = 14.sp)
                     }
-                    Text("Overlap the end of a song with the start of the next. Not used on repeat one.", color = tint.muted, fontSize = 12.sp)
+                    Text("Overlap the end of a song with the start of the next. Not used on repeat one.", color = tint.muted, fontSize = 13.sp)
                     Slider(
                         value = xf.toFloat(), onValueChange = { AppSettings.changeCrossfade(Math.round(it)) },
                         valueRange = 0f..12f, steps = 11,
                         colors = SliderDefaults.colors(thumbColor = tint.accent, activeTrackColor = tint.accent, inactiveTrackColor = tint.text.copy(alpha = 0.18f)),
                     )
                 }
-                Text("Volume normalisation", color = tint.text, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 8.dp))
-                Text("Measures how loud each song really is and sets its volume to the level below. Songs not measured yet use their ReplayGain tags, if any.", color = tint.muted, fontSize = 12.sp)
+                GroupTitle("Volume normalisation")
+                Text("Measures how loud each song really is and sets its volume to the level below. Songs not measured yet use their ReplayGain tags, if any.", color = tint.muted, fontSize = 13.sp)
                 ChoiceRow("Off", AppSettings.gainMode == "off") { AppSettings.changeGainMode("off") }
                 ChoiceRow("Track: every song the same loudness", AppSettings.gainMode == "track") { AppSettings.changeGainMode("track") }
                 ChoiceRow("Album: keeps an album's own dynamics", AppSettings.gainMode == "album") { AppSettings.changeGainMode("album") }
                 if (AppSettings.gainMode != "off") {
-                    Text("Level", color = tint.text, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 8.dp))
+                    GroupTitle("Level")
                     ChoiceRow("Quiet (-19 LUFS)", AppSettings.loudLevel == "quiet") { AppSettings.changeLoudLevel("quiet") }
                     ChoiceRow("Normal (-14 LUFS)", AppSettings.loudLevel == "normal") { AppSettings.changeLoudLevel("normal") }
                     ChoiceRow("Loud (-11 LUFS, with a limiter)", AppSettings.loudLevel == "loud") { AppSettings.changeLoudLevel("loud") }
@@ -126,7 +128,7 @@ fun SettingsScreen(onBack: () -> Unit, onOpenPodcasts: () -> Unit = {}, onOpenSp
                         val w = com.scell.moonlight.player.LoudnessWorker
                         Text(if (w.running) "Measuring ${w.done} of ${w.total}" else "${com.scell.moonlight.player.LoudnessStore.count()} songs measured", color = tint.text, fontSize = 14.sp)
                         if (w.running) androidx.compose.material3.LinearProgressIndicator(progress = { if (w.total == 0) 0f else w.done.toFloat() / w.total }, color = tint.accent, modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp))
-                        if (w.lastInfo.isNotEmpty()) Text("Last: ${w.lastInfo}", color = tint.muted, fontSize = 12.sp)
+                        if (w.lastInfo.isNotEmpty()) Text("Last: ${w.lastInfo}", color = tint.muted, fontSize = 13.sp)
                         androidx.compose.material3.TextButton(onClick = { if (w.running) w.stop() else w.start(true) }) {
                             Text(if (w.running) "Stop" else "Measure library now", color = tint.accent)
                         }
@@ -135,8 +137,8 @@ fun SettingsScreen(onBack: () -> Unit, onOpenPodcasts: () -> Unit = {}, onOpenSp
                 }
 
                 SwitchRow("Start with Bluetooth", "When the app opens with headphones, a speaker or a car connected over Bluetooth, the last song starts by itself.", AppSettings.btAutoStart) { AppSettings.changeBtAutoStart(it) }
-                Text("Share button", color = tint.text, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 12.dp))
-                Text("What the share button on Now playing sends.", color = tint.muted, fontSize = 12.sp)
+                GroupTitle("Share button")
+                Text("What the share button on Now playing sends.", color = tint.muted, fontSize = 13.sp)
                 ChoiceRow("The song file", AppSettings.shareMode == "file") { AppSettings.changeShareMode("file") }
                 ChoiceRow("Its YouTube link", AppSettings.shareMode == "link") { AppSettings.changeShareMode("link") }
                 ChoiceRow("Its name and artist as text", AppSettings.shareMode == "name") { AppSettings.changeShareMode("name") }
@@ -152,11 +154,11 @@ fun SettingsScreen(onBack: () -> Unit, onOpenPodcasts: () -> Unit = {}, onOpenSp
                 val signedIn = YtAccount.isSignedIn
                 Text(
                     if (signedIn) "Signed in" else "Not signed in",
-                    color = tint.text, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 8.dp),
+                    color = tint.text, fontSize = 17.sp, fontWeight = FontWeight.Medium, modifier = Modifier.padding(top = 8.dp),
                 )
                 Text(
                     "Sign in once if YouTube says “Sign in to confirm you’re not a bot”. The login stays on this phone.",
-                    color = tint.muted, fontSize = 12.sp,
+                    color = tint.muted, fontSize = 13.sp,
                 )
                 TextButton(if (signedIn) "Sign in again" else "Sign in to YouTube", tint.accent) { YtAccount.start() }
                 if (signedIn) TextButton("Sign out", Color(0xFFE57373)) { YtAccount.signOut() }
@@ -184,7 +186,7 @@ fun SettingsScreen(onBack: () -> Unit, onOpenPodcasts: () -> Unit = {}, onOpenSp
                     com.scell.moonlight.player.AppUpdate.Status.READY, com.scell.moonlight.player.AppUpdate.Status.NEED_PERMISSION -> TextButton("Install the update", tint.accent) { com.scell.moonlight.player.AppUpdate.install() }
                     else -> TextButton(if (upBusy) "Working..." else "Check for updates", if (upBusy) tint.muted else tint.accent) { if (!upBusy) com.scell.moonlight.player.AppUpdate.check(true) }
                 }
-                if (com.scell.moonlight.player.AppUpdate.message.isNotEmpty()) Text(com.scell.moonlight.player.AppUpdate.message, color = tint.muted, fontSize = 12.sp)
+                if (com.scell.moonlight.player.AppUpdate.message.isNotEmpty()) Text(com.scell.moonlight.player.AppUpdate.message, color = tint.muted, fontSize = 13.sp)
                 SwitchRow(
                     "Check for updates automatically",
                     "Looks for a newer build when the app opens (at most every 6 hours) and downloads it on Wi-Fi. Installing always waits for your tap.",
@@ -195,8 +197,8 @@ fun SettingsScreen(onBack: () -> Unit, onOpenPodcasts: () -> Unit = {}, onOpenSp
                 val version = remember(context) {
                     try { context.packageManager.getPackageInfo(context.packageName, 0).versionName ?: "" } catch (e: Exception) { "" }
                 }
-                Text("Moonlight Compose", color = tint.text, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 8.dp))
-                if (version.isNotEmpty()) Text("Version $version", color = tint.muted, fontSize = 12.sp)
+                Text("Moonlight Compose", color = tint.text, fontSize = 17.sp, fontWeight = FontWeight.Medium, modifier = Modifier.padding(top = 8.dp))
+                if (version.isNotEmpty()) Text("Version $version", color = tint.muted, fontSize = 13.sp)
                 }
             }
             Spacer(Modifier.height(120.dp))
@@ -205,8 +207,16 @@ fun SettingsScreen(onBack: () -> Unit, onOpenPodcasts: () -> Unit = {}, onOpenSp
 }
 
 @Composable
-private fun SectionTitle(text: String) {
-    Text(text, color = LocalTint.current.accent, fontSize = 13.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 18.dp, bottom = 4.dp))
+private fun SectionTitle(text: String) = GroupTitle(text)
+
+/** A heading inside a settings page: big, bold, with a thin line above it, so it never reads like a row. */
+@Composable
+internal fun GroupTitle(text: String) {
+    val tint = LocalTint.current
+    Column(Modifier.fillMaxWidth().padding(top = 22.dp, bottom = 6.dp)) {
+        Box(Modifier.fillMaxWidth().height(1.dp).background(tint.text.copy(alpha = 0.14f)))
+        Text(text, color = tint.text, fontSize = 22.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 18.dp))
+    }
 }
 
 @Composable
@@ -214,8 +224,8 @@ private fun SwitchRow(title: String, subtitle: String, checked: Boolean, onChang
     val tint = LocalTint.current
     Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f).padding(end = 12.dp)) {
-            Text(title, color = tint.text, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
-            Text(subtitle, color = tint.muted, fontSize = 12.sp)
+            Text(title, color = tint.text, fontSize = 17.sp, fontWeight = FontWeight.Medium)
+            Text(subtitle, color = tint.muted, fontSize = 13.sp)
         }
         Switch(
             checked = checked, onCheckedChange = onChange,
@@ -235,8 +245,11 @@ private fun ChoiceRow(label: String, selected: Boolean, onClick: () -> Unit) {
         Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).clickable(role = Role.RadioButton, onClick = onClick).padding(vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(label, color = if (selected) tint.accent else tint.text, fontSize = 15.sp, fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal, modifier = Modifier.weight(1f))
-        if (selected) Icon(MoonIcons.Check, null, tint = tint.accent, modifier = Modifier.size(20.dp))
+        Box(
+            Modifier.size(22.dp).border(2.dp, if (selected) tint.text else tint.muted, CircleShape).padding(5.dp),
+            contentAlignment = Alignment.Center,
+        ) { if (selected) Box(Modifier.fillMaxSize().background(tint.text, CircleShape)) }
+        Text(label, color = tint.text, fontSize = 16.sp, fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal, modifier = Modifier.weight(1f).padding(start = 14.dp))
     }
 }
 
@@ -244,8 +257,8 @@ private fun ChoiceRow(label: String, selected: Boolean, onClick: () -> Unit) {
 private fun NameRow() {
     val tint = LocalTint.current
     Column(Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
-        Text("Your name", color = tint.text, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
-        Text("Shown in the Home greeting.", color = tint.muted, fontSize = 12.sp)
+        Text("Your name", color = tint.text, fontSize = 17.sp, fontWeight = FontWeight.Medium)
+        Text("Shown in the Home greeting.", color = tint.muted, fontSize = 13.sp)
         BasicTextField(
             value = AppSettings.userName, onValueChange = { AppSettings.changeName(it) }, singleLine = true,
             textStyle = TextStyle(color = tint.text, fontSize = 16.sp),

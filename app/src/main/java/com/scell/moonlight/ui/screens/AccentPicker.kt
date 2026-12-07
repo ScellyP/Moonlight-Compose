@@ -40,8 +40,8 @@ fun AccentPicker() {
     var wheel by remember { mutableStateOf(false) }
     if (wheel) ColorWheelDialog("Accent colour", if (AppSettings.accentColor == 0) tint.accent.toArgb() else AppSettings.accentColor, onDone = { AppSettings.changeAccentColor(it); wheel = false }, onCancel = { wheel = false })
     Column(Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
-        Text("Accent colour", color = tint.text, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
-        Text("Buttons, switches and highlights. Overrides the cover colour for these.", color = tint.muted, fontSize = 12.sp)
+        Text("Accent colour", color = tint.text, fontSize = 17.sp, fontWeight = FontWeight.Medium)
+        Text("Buttons, switches and highlights. Overrides the cover colour for these.", color = tint.muted, fontSize = 13.sp)
         FlowRow(Modifier.padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text(
                 "Default", color = if (AppSettings.accentColor == 0) tint.accent else tint.text, fontSize = 13.sp,

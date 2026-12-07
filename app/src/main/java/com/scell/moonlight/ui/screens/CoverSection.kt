@@ -72,17 +72,17 @@ fun CoverSection() {
     }
 
     Text("Playlist covers", color = tint.accent, fontSize = 13.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 18.dp, bottom = 4.dp))
-    if (names.isEmpty()) Text("Make a playlist first.", color = tint.muted, fontSize = 12.sp)
+    if (names.isEmpty()) Text("Make a playlist first.", color = tint.muted, fontSize = 13.sp)
     names.forEach { n ->
         Row(Modifier.fillMaxWidth().clickable(role = Role.Button) { target = n; message = "" }.padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
             val id = if (PlaylistCoverStore.has(n)) PlaylistCoverStore.coverId(n) else tracks.firstOrNull { n in it.playlists }?.id
             TrackCover(id ?: "", Modifier.size(44.dp), 20.dp, RoundedCornerShape(6.dp))
             Spacer(Modifier.width(12.dp))
             Text(n, color = tint.text, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-            Text(if (version >= 0 && PlaylistCoverStore.has(n)) "Chosen" else "Automatic", color = tint.muted, fontSize = 12.sp)
+            Text(if (version >= 0 && PlaylistCoverStore.has(n)) "Chosen" else "Automatic", color = tint.muted, fontSize = 13.sp)
         }
     }
-    if (message.isNotEmpty()) Text(message, color = tint.muted, fontSize = 12.sp)
+    if (message.isNotEmpty()) Text(message, color = tint.muted, fontSize = 13.sp)
 
     val t = target
     if (t != null && picture == null) {

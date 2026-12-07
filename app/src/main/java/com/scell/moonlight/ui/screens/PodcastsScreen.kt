@@ -1,5 +1,6 @@
 package com.scell.moonlight.ui.screens
 
+import androidx.compose.foundation.border
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -139,20 +140,27 @@ fun PodcastsScreen(onBack: () -> Unit, onOpen: (String) -> Unit = {}) {
         }
         LazyColumn(Modifier.fillMaxSize(), contentPadding = androidx.compose.foundation.layout.PaddingValues(start = 16.dp, end = 16.dp, bottom = LocalBottomChromeHeight.current + 16.dp)) {
             item {
-                Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Box(Modifier.weight(1f).clip(RoundedCornerShape(10.dp)).background(tint.text.copy(alpha = 0.10f)).padding(horizontal = 12.dp, vertical = 12.dp)) {
-                        if (input.isEmpty()) Text("Channel link, @name or id", color = tint.muted, fontSize = 15.sp)
+                Text("Add a channel", color = tint.text, fontSize = 20.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 12.dp))
+                Row(Modifier.fillMaxWidth().padding(top = 10.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Box(
+                        Modifier.weight(1f).clip(RoundedCornerShape(12.dp)).background(tint.text.copy(alpha = 0.14f))
+                            .border(1.dp, tint.text.copy(alpha = 0.35f), RoundedCornerShape(12.dp)).padding(horizontal = 14.dp, vertical = 14.dp),
+                    ) {
+                        if (input.isEmpty()) Text("Channel link, @name or id", color = tint.muted, fontSize = 16.sp)
                         BasicTextField(
                             value = input, onValueChange = { input = it }, singleLine = true,
-                            textStyle = TextStyle(color = tint.text, fontSize = 15.sp), cursorBrush = SolidColor(tint.accent),
+                            textStyle = TextStyle(color = tint.text, fontSize = 16.sp), cursorBrush = SolidColor(tint.accent),
                             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
                             keyboardActions = KeyboardActions(onDone = { PodcastHub.add(input); input = "" }),
                             modifier = Modifier.fillMaxWidth(),
                         )
                     }
                     Text(
-                        "Add", color = if (PodcastHub.busy) tint.muted else tint.accent, fontSize = 15.sp, fontWeight = FontWeight.SemiBold,
-                        modifier = Modifier.clickable(enabled = !PodcastHub.busy, role = Role.Button) { PodcastHub.add(input); input = "" }.padding(horizontal = 14.dp, vertical = 12.dp),
+                        "Add", color = tint.bg, fontSize = 16.sp, fontWeight = FontWeight.Bold,
+                        modifier = Modifier.padding(start = 10.dp).clip(RoundedCornerShape(12.dp))
+                            .background(if (PodcastHub.busy) tint.muted else tint.text)
+                            .clickable(enabled = !PodcastHub.busy, role = Role.Button) { PodcastHub.add(input); input = "" }
+                            .padding(horizontal = 22.dp, vertical = 14.dp),
                     )
                 }
                 Row(verticalAlignment = Alignment.CenterVertically) {

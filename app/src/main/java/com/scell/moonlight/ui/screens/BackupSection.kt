@@ -52,7 +52,7 @@ fun BackupSection() {
     )
     Text(
         BackupTool.message.ifEmpty { "A backup is a ZIP file in your Downloads folder with your songs, playlists and covers. It can be opened without Moonlight." },
-        color = tint.muted, fontSize = 12.sp,
+        color = tint.muted, fontSize = 13.sp,
     )
 
     if (picking) {
@@ -76,7 +76,7 @@ fun BackupSection() {
                         Text(b.name, color = tint.text, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         Text(
                             "${DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(b.modified))} · ${b.size / (1024 * 1024)} MB",
-                            color = tint.muted, fontSize = 12.sp,
+                            color = tint.muted, fontSize = 13.sp,
                         )
                     }
                 }
