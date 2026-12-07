@@ -38,7 +38,7 @@ class PlayerViewModel(app: Application) : AndroidViewModel(app) {
                 val byId = all.associateBy { it.id }
                 (if (list == LIKED) liked else recent).mapNotNull { byId[it] }
             }
-            else -> all.filter { list in it.playlists }
+            else -> PlaylistOps.inOrder(list, all.filter { list in it.playlists })
         }
     }.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
@@ -66,7 +66,7 @@ class PlayerViewModel(app: Application) : AndroidViewModel(app) {
         if (_scanning.value) { rescanQueued = true; return }      // something changed while scanning: scan once more after
         _scanning.value = true
         viewModelScope.launch {
-            val list = withContext(Dispatchers.IO) { LibraryScanner(app).scan() }
+            val list = withContext(Dispatchers.IO) { LibraryScanner(app).scan().also { PlaylistOps.reload() } }
             _tracks.value = list
             PlayerController.setLibrary(list)
             LoudnessWorker.onLibrary(list)

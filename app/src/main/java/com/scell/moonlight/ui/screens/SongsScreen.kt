@@ -85,6 +85,7 @@ fun SongsScreen(onBack: () -> Unit, vm: PlayerViewModel = activityViewModel()) {
     var picked by remember { mutableStateOf(setOf<String>()) }              // multi-select: hold a song to start
     var pickSheet by remember { mutableStateOf<String?>(null) }             // "add" or "move"
     var confirmDelete by remember { mutableStateOf(false) }
+    var showPlMenu by remember { mutableStateOf(false) }
     val allTracks by vm.tracks.collectAsState()
     androidx.compose.runtime.LaunchedEffect(listName) { picked = emptySet() }
     androidx.activity.compose.BackHandler(picked.isNotEmpty()) { picked = emptySet() }
@@ -143,7 +144,13 @@ fun SongsScreen(onBack: () -> Unit, vm: PlayerViewModel = activityViewModel()) {
                             Column(Modifier.weight(1f)) {
                                 Text(PlayerViewModel.listTitle(listName), color = tint.text, fontSize = 24.sp, fontWeight = FontWeight.Bold)
                                 Text("${tracks.size} songs", color = tint.muted, fontSize = 14.sp)
+                                val desc = listName?.let { com.scell.moonlight.player.PlaylistOps.meta(it)?.description }.orEmpty()
+                                if (desc.isNotBlank()) Text(desc, color = tint.muted, fontSize = 13.sp, maxLines = 3, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.padding(top = 2.dp))
                             }
+                            if (listName != null && !PlayerViewModel.isVirtual(listName)) Box(
+                                Modifier.size(48.dp).clickable(role = Role.Button) { showPlMenu = true },
+                                contentAlignment = Alignment.Center,
+                            ) { Icon(MoonIcons.More, "Playlist options", tint = tint.text, modifier = Modifier.size(24.dp)) }
                             Box(
                                 Modifier.size(48.dp).clickable(role = Role.Button) {
                                     if (tracks.isNotEmpty()) {
@@ -265,6 +272,12 @@ fun SongsScreen(onBack: () -> Unit, vm: PlayerViewModel = activityViewModel()) {
             }) { Text("Delete", color = androidx.compose.ui.graphics.Color(0xFFE57373)) }
         },
         dismissButton = { androidx.compose.material3.TextButton(onClick = { confirmDelete = false }) { Text("Cancel") } },
+    )
+
+    val menuFor = listName
+    if (showPlMenu && menuFor != null) PlaylistMenu(
+        name = menuFor, tracks = tracks, all = allTracks, vm = vm,
+        onChanged = { vm.refresh() }, onClose = { showPlMenu = false },
     )
 
     sheetTrack?.let { t ->

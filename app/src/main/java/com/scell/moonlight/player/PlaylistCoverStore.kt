@@ -27,5 +27,10 @@ object PlaylistCoverStore {
         covers.get(coverId.removePrefix(PREFIX).substringAfter(':'))
 
     fun save(name: String, jpeg: ByteArray): Boolean = covers.save(name, jpeg).also { if (it) version++ }
+    /** A renamed playlist keeps its chosen cover. */
+    fun rename(old: String, new: String) {
+        val bytes = try { covers.get(old) } catch (e: Exception) { null } ?: return
+        if (covers.save(new, bytes)) { covers.clear(old); version++ }
+    }
     fun clear(name: String): Boolean = covers.clear(name).also { if (it) version++ }
 }
