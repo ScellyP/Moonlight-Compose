@@ -243,6 +243,11 @@ object PlayerController {
         return ok
     }
 
+    /** Drag and drop in the queue sheet. */
+    fun moveInQueue(from: Int, to: Int) {
+        if (queue.move(from, to)) { publishQueue(); prefetchAhead() }
+    }
+
     /** Removes a song from the queue (not the one playing). */
     fun removeFromQueue(id: String): Boolean {
         val ok = queue.remove(id)

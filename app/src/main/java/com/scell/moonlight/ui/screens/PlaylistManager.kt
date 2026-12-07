@@ -52,6 +52,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import com.scell.moonlight.ui.components.reorderRowModifier
 import com.scell.moonlight.CoverCrop
 import com.scell.moonlight.player.PlayerViewModel
 import com.scell.moonlight.player.PlaylistCoverStore
@@ -250,37 +251,34 @@ private fun AddSongsDialog(name: String, inList: List<Track>, all: List<Track>, 
     }
 }
 
-/** The playlist's songs in order: arrows move a song, the cross takes it out. Nothing changes until Save. */
+/** The playlist's songs in order: hold the grip and drag to move a song, the cross takes it out. Nothing changes until Save. */
 @Composable
 private fun OrderDialog(tracks: List<Track>, onCancel: () -> Unit, onSave: (kept: List<Track>, removed: List<Track>) -> Unit) {
     val tint = LocalTint.current
     val items = remember { mutableStateListOf<Track>().also { it.addAll(tracks) } }
     val removed = remember { mutableStateListOf<Track>() }
     val changed = items.map { it.id } != tracks.map { it.id }
+    val listState = androidx.compose.foundation.lazy.rememberLazyListState()
+    val drag = com.scell.moonlight.ui.components.rememberDragReorder(listState) { from, to -> items.add(to, items.removeAt(from)) }
     FullScreenDialog("Reorder", "Save", changed, onCancel, { onSave(items.toList(), removed.toList()) }) {
-        Text("Use the arrows to move a song. The cross takes it out of this playlist (the file stays on your phone).", color = tint.muted, fontSize = 13.sp, modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp))
-        LazyColumn(Modifier.fillMaxSize()) {
+        Text("Hold the grip and drag a song to move it. The cross takes it out of this playlist (the file stays on your phone).", color = tint.muted, fontSize = 13.sp, modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp))
+        LazyColumn(Modifier.fillMaxSize(), state = listState) {
             itemsIndexed(items, key = { _, t -> t.id }) { i, t ->
-                Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp, top = 2.dp, bottom = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+                Row(
+                    reorderRowModifier(drag, i)
+                        .fillMaxWidth().background(tint.bg).padding(start = 16.dp, end = 4.dp, top = 2.dp, bottom = 2.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
                     Column(Modifier.weight(1f)) {
                         Text(t.title, color = tint.text, fontSize = 16.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         Text(t.artist, color = tint.muted, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
-                    ArrowButton("↑", i > 0) { val x = items.removeAt(i); items.add(i - 1, x) }
-                    ArrowButton("↓", i < items.size - 1) { val x = items.removeAt(i); items.add(i + 1, x) }
                     Box(Modifier.size(44.dp).clickable(role = Role.Button) { removed.add(items.removeAt(i)) }, contentAlignment = Alignment.Center) {
                         Icon(MoonIcons.Close, "Remove", tint = tint.text, modifier = Modifier.size(20.dp))
                     }
+                    com.scell.moonlight.ui.components.DragHandle(drag, t.id, i)
                 }
             }
         }
-    }
-}
-
-@Composable
-private fun ArrowButton(label: String, enabled: Boolean, onClick: () -> Unit) {
-    val tint = LocalTint.current
-    Box(Modifier.size(44.dp).clickable(enabled = enabled, role = Role.Button, onClick = onClick), contentAlignment = Alignment.Center) {
-        Text(label, color = if (enabled) tint.text else tint.text.copy(alpha = 0.25f), fontSize = 22.sp, fontWeight = FontWeight.Bold)
     }
 }

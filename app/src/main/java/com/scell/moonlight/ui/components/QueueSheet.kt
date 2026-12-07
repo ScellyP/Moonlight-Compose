@@ -1,5 +1,6 @@
 package com.scell.moonlight.ui.components
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
@@ -37,22 +38,30 @@ fun QueueSheet(onDismiss: () -> Unit) {
         Column(Modifier.navigationBarsPadding()) {
             Text("Queue", color = tint.text, fontSize = 20.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 20.dp))
             Text(
-                if (ids.isEmpty()) "Nothing is queued." else "${ids.size} songs. Swipe a song to the left to remove it.",
+                if (ids.isEmpty()) "Nothing is queued." else "${ids.size} songs. Drag the grip to move a song, swipe left to remove it.",
                 color = tint.muted, fontSize = 13.sp, modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp),
             )
+            val drag = rememberDragReorder(list) { from, to -> PlayerController.moveInQueue(from, to) }
             LazyColumn(state = list, modifier = Modifier.fillMaxWidth()) {
                 itemsIndexed(ids, key = { _, id -> id }) { i, id ->
                     val track = PlayerController.trackById(id) ?: return@itemsIndexed
                     val current = i == state.queueIndex
-                    SongRow(
-                        track = track,
-                        isCurrent = current,
-                        onClick = { PlayerController.playIndex(i) },
-                        onMore = null,
-                        onQueue = null,
-                        onRemove = if (current) null else ({ PlayerController.removeFromQueue(id) }),
-                        showCover = true,
-                    )
+                    androidx.compose.foundation.layout.Row(
+                        reorderRowModifier(drag, i).fillMaxWidth().background(lerp(tint.bg, tint.text, 0.10f)),
+                        verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+                    ) {
+                        SongRow(
+                            track = track,
+                            isCurrent = current,
+                            onClick = { PlayerController.playIndex(i) },
+                            onMore = null,
+                            onQueue = null,
+                            modifier = Modifier.weight(1f),
+                            onRemove = if (current) null else ({ PlayerController.removeFromQueue(id) }),
+                            showCover = true,
+                        )
+                        DragHandle(drag, id, i)
+                    }
                 }
             }
         }

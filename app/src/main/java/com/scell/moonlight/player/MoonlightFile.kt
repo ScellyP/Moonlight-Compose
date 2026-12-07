@@ -69,15 +69,19 @@ object MoonlightFile {
         return Parsed(clean, description, items)
     }
 
-    fun readUri(context: Context, uri: Uri): Parsed? = try {
-        val bytes = context.contentResolver.openInputStream(uri)?.use { it.readNBytesCompat(MAX_BYTES) } ?: return null
-        val fileName = try {
-            context.contentResolver.query(uri, arrayOf(android.provider.OpenableColumns.DISPLAY_NAME), null, null, null)?.use { c ->
-                if (c.moveToFirst()) c.getString(0) else null
-            }
-        } catch (e: Exception) { null } ?: uri.lastPathSegment ?: "Playlist"
-        parse(String(bytes, Charsets.UTF_8), fileName)
-    } catch (e: Exception) { null }
+    fun readUri(context: Context, uri: Uri): Parsed? {
+        try {
+            val bytes = context.contentResolver.openInputStream(uri)?.use { it.readNBytesCompat(MAX_BYTES) } ?: return null
+            val fileName = try {
+                context.contentResolver.query(uri, arrayOf(android.provider.OpenableColumns.DISPLAY_NAME), null, null, null)?.use { c ->
+                    if (c.moveToFirst()) c.getString(0) else null
+                }
+            } catch (e: Exception) { null } ?: uri.lastPathSegment ?: "Playlist"
+            return parse(String(bytes, Charsets.UTF_8), fileName)
+        } catch (e: Exception) {
+            return null
+        }
+    }
 
     private fun java.io.InputStream.readNBytesCompat(max: Int): ByteArray {
         val out = java.io.ByteArrayOutputStream(); val buf = ByteArray(16 * 1024)

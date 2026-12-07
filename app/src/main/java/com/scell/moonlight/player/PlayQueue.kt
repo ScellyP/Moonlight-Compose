@@ -79,6 +79,23 @@ class PlayQueue(private val random: Random = Random()) {
         return current
     }
 
+    /** Drag and drop: the song at [from] goes to [to] in the play order. The current song stays current. */
+    fun move(from: Int, to: Int): Boolean {
+        if (from == to || from !in order.indices || to !in order.indices) return false
+        val m = order.toMutableList()
+        m.add(to, m.removeAt(from))
+        index = when {
+            index == from -> to
+            from < index && to >= index -> index - 1
+            from > index && to <= index -> index + 1
+            else -> index
+        }
+        order = m
+        if (!shuffle) original = m
+        pending = null
+        return true
+    }
+
     fun cycleRepeat() {
         repeat = when (repeat) {
             Repeat.OFF -> Repeat.ALL
