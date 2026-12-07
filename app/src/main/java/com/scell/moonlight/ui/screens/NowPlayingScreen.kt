@@ -213,9 +213,10 @@ fun NowPlayingScreen(onBack: () -> Unit) {
             }
             TransportButton(MoonIcons.NextSolid, "Next track", 32.dp, tint.text, Modifier.alpha(if (state.nextReady) idle else 0.3f)) { PlayerController.next() }
             TransportButton(
-                MoonIcons.Timer, "Sleep timer", 24.dp,
-                if (com.scell.moonlight.player.SleepTimer.minutes == com.scell.moonlight.player.SleepTimer.OFF) tint.text else tint.accent,
-            ) { showSleep = true }
+                if (state.repeat == Repeat.ONE) MoonIcons.RepeatOne else MoonIcons.Repeat,
+                "Repeat", 24.dp,
+                if (state.repeat == Repeat.OFF) tint.text else tint.accent,
+            ) { PlayerController.cycleRepeat() }
         }
         Row(
             Modifier.widthIn(max = 440.dp).fillMaxWidth().align(Alignment.CenterHorizontally).padding(top = 22.dp).padding(horizontal = 24.dp),
@@ -223,12 +224,7 @@ fun NowPlayingScreen(onBack: () -> Unit) {
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                TransportButton(
-                    if (state.repeat == Repeat.ONE) MoonIcons.RepeatOne else MoonIcons.Repeat,
-                    "Repeat", 24.dp,
-                    if (state.repeat == Repeat.OFF) tint.text else tint.accent,
-                ) { PlayerController.cycleRepeat() }
-                // A streamed song can be downloaded right here.
+                // A streamed song gets Download here; the sleep timer is hidden while streaming.
                 if (track != null && com.scell.moonlight.player.YtStream.isOnline(track.id)) IconTap(MoonIcons.Download, "Download", tint.text) {
                     val t = com.scell.moonlight.YtMusicBrowse.Track(
                         track.title, track.artist, track.album.ifBlank { null }, null,
@@ -237,7 +233,10 @@ fun NowPlayingScreen(onBack: () -> Unit) {
                     val folder = track.artist.takeIf { it.isNotEmpty() && it != "Unknown" } ?: "Songs"
                     val ok = com.scell.moonlight.player.Ytm.download(context.applicationContext, listOf(t), folder)
                     android.widget.Toast.makeText(context, if (ok) "Download started" else "Could not start the download", android.widget.Toast.LENGTH_SHORT).show()
-                }
+                } else TransportButton(
+                    MoonIcons.Timer, "Sleep timer", 24.dp,
+                    if (com.scell.moonlight.player.SleepTimer.minutes == com.scell.moonlight.player.SleepTimer.OFF) tint.text else tint.accent,
+                ) { showSleep = true }
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
                 if (track != null) IconTap(MoonIcons.Share, "Share", tint.text) { com.scell.moonlight.player.ShareAction.share(context, track) }
