@@ -3,6 +3,7 @@ package com.scell.moonlight.ui.screens
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -33,6 +34,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -112,6 +114,16 @@ fun DownloadScreen(vm: PlayerViewModel = activityViewModel()) {
     val step = DownloadWizard.step
     val showCancel = step != Step.PASTE && step != Step.DONE
 
+    var editing by remember { mutableStateOf<Pair<String, Int>?>(null) }
+    val editItem = editing?.let { e -> batches.firstOrNull { it.id == e.first }?.items?.getOrNull(e.second) }
+    if (editing != null && (editItem == null || editItem.state != "waiting")) editing = null   // it started downloading meanwhile
+    val edit = editing
+    if (edit != null && editItem != null) {
+        BackHandler { editing = null }
+        BulkSongEdit(downloader, edit.first, edit.second, editItem.name, editItem.cover) { editing = null }
+        return
+    }
+
     Column(Modifier.fillMaxSize().statusBarsPadding()) {
         Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 8.dp, top = 12.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             Text("Download songs", color = tint.text, fontSize = 24.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
@@ -124,13 +136,13 @@ fun DownloadScreen(vm: PlayerViewModel = activityViewModel()) {
         LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(start = 20.dp, end = 20.dp, bottom = LocalBottomChromeHeight.current + 16.dp)) {
             // The paste button (or the wizard step in progress) comes first, so it is always in reach.
             item(key = "stage") { Stage(playlistNames, vm) }
-            if (batches.isNotEmpty()) downloadsList(batches, downloader) { batches = readBatches(downloader.bulkStateJson()) }
+            if (batches.isNotEmpty()) downloadsList(batches, downloader, { b, i -> editing = b to i }) { batches = readBatches(downloader.bulkStateJson()) }
         }
     }
 }
 
 /** All downloads started from search as one compact list: a summary line, then one row per song. */
-private fun androidx.compose.foundation.lazy.LazyListScope.downloadsList(batches: List<QueueBatch>, downloader: SongDownloader, onChange: () -> Unit) {
+private fun androidx.compose.foundation.lazy.LazyListScope.downloadsList(batches: List<QueueBatch>, downloader: SongDownloader, onEdit: (String, Int) -> Unit, onChange: () -> Unit) {
     val rows = batches.flatMap { b -> b.items.mapIndexed { i, it -> Triple(b, i, it) } }
     item(key = "dl-head") {
         val tint = LocalTint.current
@@ -161,9 +173,15 @@ private fun androidx.compose.foundation.lazy.LazyListScope.downloadsList(batches
         }
     }
     items(rows.size, key = { "dl-" + rows[it].first.id + "-" + rows[it].second }) { n ->
-        val (b, _, it) = rows[n]
+        val (b, index, it) = rows[n]
         val tint = LocalTint.current
         Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+            if (it.state == "waiting") {
+                Box(Modifier.size(36.dp).clip(CircleShape).clickable(role = Role.Button) { onEdit(b.id, index) }, contentAlignment = Alignment.Center) {
+                    Icon(MoonIcons.Pencil, "Edit ${it.name}", tint = tint.text, modifier = Modifier.size(20.dp))
+                }
+                Spacer(Modifier.width(4.dp))
+            }
             Box(Modifier.size(44.dp).clip(RoundedCornerShape(4.dp)).background(tint.text.copy(alpha = 0.12f)), contentAlignment = Alignment.Center) {
                 UrlImage(it.cover, Modifier.fillMaxSize()) { Icon(MoonIcons.MoonMusic, null, tint = tint.muted, modifier = Modifier.size(22.dp)) }
             }
@@ -404,6 +422,80 @@ private fun Stage(playlists: List<String>, vm: PlayerViewModel) {
                     w.pasteText(text)
                 }
             }
+        }
+    }
+}
+
+/** The single-song edit page, opened from the pencil on a waiting song of a bulk download. Save or Back returns to the list. */
+@Composable
+private fun BulkSongEdit(downloader: SongDownloader, batchId: String, index: Int, startName: String, coverUrl: String, onClose: () -> Unit) {
+    val tint = LocalTint.current
+    val context = LocalContext.current
+    var text by remember { mutableStateOf(startName) }
+    var cropOpen by remember { mutableStateOf(false) }
+    var rect by remember { mutableStateOf<FloatArray?>(null) }
+    var cut by remember { mutableStateOf<androidx.compose.ui.graphics.ImageBitmap?>(null) }
+    val full by produceState<ByteArray?>(null, coverUrl) {
+        value = if (!coverUrl.startsWith("https://")) null else kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            try { java.net.URL(coverUrl).openStream().use { it.readBytes() } } catch (e: Exception) { null }
+        }
+    }
+    Column(
+        Modifier.fillMaxSize().statusBarsPadding().padding(horizontal = 20.dp),
+        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(14.dp, Alignment.CenterVertically),
+    ) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Text("Edit song", color = tint.text, fontSize = 24.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+            Box(Modifier.size(48.dp).clip(CircleShape).clickable(role = Role.Button) { onClose() }, contentAlignment = Alignment.Center) {
+                Icon(MoonIcons.Close, "Back to the list", tint = tint.text, modifier = Modifier.size(24.dp))
+            }
+        }
+        Box(
+            Modifier.size(200.dp).clip(RoundedCornerShape(8.dp)).background(tint.text.copy(alpha = 0.12f))
+                .clickable(role = Role.Button) {
+                    if (full == null) android.widget.Toast.makeText(context, "The picture is not available", android.widget.Toast.LENGTH_SHORT).show()
+                    else cropOpen = true
+                },
+            contentAlignment = Alignment.Center,
+        ) {
+            val shown = cut
+            if (shown != null) androidx.compose.foundation.Image(shown, null, modifier = Modifier.fillMaxSize())
+            else UrlImage(coverUrl, Modifier.fillMaxSize()) { Icon(MoonIcons.MoonMusic, null, tint = tint.muted, modifier = Modifier.size(48.dp)) }
+        }
+        Text("Tap the picture to choose the cover", color = tint.muted, fontSize = 13.sp)
+        val picture = full
+        if (cropOpen && picture != null) CoverCropDialog(
+            picture,
+            onSave = { jpeg -> cut = android.graphics.BitmapFactory.decodeByteArray(jpeg, 0, jpeg.size)?.asImageBitmap(); cropOpen = false },
+            onCancel = { cropOpen = false },
+            onRect = { x, y, s -> rect = floatArrayOf(x, y, s) },
+            onReset = { rect = floatArrayOf(0f, 0f, -1f); cut = null; cropOpen = false },
+        )
+        Box(
+            Modifier.fillMaxWidth().height(52.dp).background(tint.text.copy(alpha = 0.10f), RoundedCornerShape(8.dp)).padding(horizontal = 14.dp),
+            contentAlignment = Alignment.CenterStart,
+        ) {
+            if (text.isEmpty()) Text("Song name", color = tint.muted, fontSize = 16.sp)
+            BasicTextField(
+                value = text, onValueChange = { if (it.length <= 120) text = it }, singleLine = true,
+                textStyle = TextStyle(color = tint.text, fontSize = 16.sp), cursorBrush = SolidColor(tint.accent),
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                modifier = Modifier.fillMaxWidth(),
+            )
+        }
+        val cleaned = SongNames.cleanSongName(text)
+        Text(
+            when {
+                cleaned.isEmpty() -> "Empty: the song keeps its name."
+                cleaned != text.trim() -> "Will be saved as “$cleaned”."
+                else -> "Saved as “$cleaned”."
+            },
+            color = tint.muted, fontSize = 13.sp, textAlign = TextAlign.Center,
+        )
+        Pill("Save", primary = true, modifier = Modifier.fillMaxWidth()) {
+            val r = rect
+            downloader.bulkEdit(batchId, index, text, r?.get(0) ?: 0f, r?.get(1) ?: 0f, r?.get(2) ?: 2f)
+            onClose()
         }
     }
 }
