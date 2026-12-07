@@ -77,6 +77,16 @@ fun PlaylistMenu(name: String, tracks: List<Track>, all: List<Track>, vm: Player
     var picture by remember { mutableStateOf<ByteArray?>(null) }
     val own = PlaylistOps.canRenameOrDelete(name)
     fun say(t: String) = Toast.makeText(context, t, Toast.LENGTH_SHORT).show()
+    /** The file lists the page each song came from, so it works on any phone; songs without one are left out. */
+    fun sharePlaylist(asFile: Boolean) {
+        scope.launch {
+            val (text, count) = withContext(Dispatchers.IO) {
+                com.scell.moonlight.player.MoonlightFile.build(name, PlaylistOps.meta(name)?.description.orEmpty(), tracks)
+            }
+            if (count == 0) say("None of these songs has a source link to share")
+            else { com.scell.moonlight.player.MoonlightFile.share(context, name, text, asFile); onClose() }
+        }
+    }
 
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri: Uri? ->
         if (uri != null) {
@@ -98,6 +108,8 @@ fun PlaylistMenu(name: String, tracks: List<Track>, all: List<Track>, vm: Player
                 MenuLine(MoonIcons.Queue, "Reorder and remove songs") { screen = "order" }
                 if (own) MenuLine(MoonIcons.Pencil, "Rename") { screen = "rename" }
                 MenuLine(MoonIcons.Pencil, "Description") { screen = "desc" }
+                MenuLine(MoonIcons.Share, "Share as a .moonlight file") { sharePlaylist(true) }
+                MenuLine(MoonIcons.Share, "Share as text") { sharePlaylist(false) }
                 MenuLine(MoonIcons.MoonMusic, "Change cover") { picker.launch("image/*") }
                 if (PlaylistCoverStore.has(name)) MenuLine(MoonIcons.Refresh, "Use the automatic cover") { PlaylistCoverStore.clear(name); onClose() }
                 if (own) MenuLine(MoonIcons.Trash, "Delete playlist", Color(0xFFE57373)) { screen = "delete" }

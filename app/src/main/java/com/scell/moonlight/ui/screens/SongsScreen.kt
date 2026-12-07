@@ -134,7 +134,9 @@ fun SongsScreen(onBack: () -> Unit, vm: PlayerViewModel = activityViewModel()) {
                 item(key = "header") {
                     Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                         TrackCover(
-                            (state.currentTrack?.id ?: tracks.firstOrNull()?.id) ?: "",
+                            // The playlist's own picture, else its first song: never whatever happens to be playing.
+                            (if (listName != null && !PlayerViewModel.isVirtual(listName) && com.scell.moonlight.player.PlaylistCoverStore.has(listName!!))
+                                com.scell.moonlight.player.PlaylistCoverStore.coverId(listName!!) else tracks.firstOrNull()?.id) ?: "",
                             Modifier.fillMaxWidth(0.62f).widthIn(max = 232.dp).aspectRatio(1f),
                             72.dp,
                             RoundedCornerShape(6.dp),

@@ -58,7 +58,7 @@ fun BottomChrome(navController: NavHostController, modifier: Modifier = Modifier
     val current = backStack?.destination?.route
     val state = PlayerController.state
     val tint = LocalTint.current
-    if (current == Routes.Settings.route || current == "podcasts" || current == "podcast/{id}" || current == "spotify-import") return      // a full page, like Spotui's settings: no dock
+    if (current == Routes.Settings.route || current == "podcasts" || current == "podcast/{id}" || current == "spotify-import" || current == "moonlight-import") return      // a full page, like Spotui's settings: no dock
 
     Column(modifier = modifier.fillMaxWidth()) {
         // A short fade so lists dim out gradually instead of being cut off by the bar.

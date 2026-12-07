@@ -54,6 +54,9 @@ object AppSettings {
     /** Measure new and unmeasured songs in the background. */
     var autoAnalyse by mutableStateOf(true)
         private set
+    /** Save each measured song's loudness inside the MP3 file as well (a safe copy, then swapped in). */
+    var writeLoudnessTags by mutableStateOf(true)
+        private set
     val targetLufs: Double get() = when (loudLevel) { "quiet" -> -19.0; "loud" -> -11.0; else -> -14.0 }
     /** Report plays and likes to the signed-in YouTube Music account (off by default). */
     var syncYtm by mutableStateOf(false)
@@ -79,6 +82,7 @@ object AppSettings {
         preventClipping = p.getBoolean("preventClipping", true)
         loudLevel = p.getString("loudLevel", "normal").let { if (it == "quiet" || it == "loud") it!! else "normal" }
         autoAnalyse = p.getBoolean("autoAnalyse", true)
+        writeLoudnessTags = p.getBoolean("writeLoudnessTags", true)
         LoudnessStore.init(context)
         syncYtm = p.getBoolean("syncYtm", false)
         YtSync.init(context)
@@ -105,6 +109,7 @@ object AppSettings {
         loudLevel = if (v == "quiet" || v == "loud") v else "normal"
         prefs?.edit()?.putString("loudLevel", loudLevel)?.apply(); PlayerController.refreshGain()
     }
+    fun changeWriteLoudnessTags(on: Boolean) { writeLoudnessTags = on; prefs?.edit()?.putBoolean("writeLoudnessTags", on)?.apply() }
     fun changeAutoAnalyse(on: Boolean) { autoAnalyse = on; prefs?.edit()?.putBoolean("autoAnalyse", on)?.apply() }
     fun changeSyncYtm(on: Boolean) { syncYtm = on; prefs?.edit()?.putBoolean("syncYtm", on)?.apply() }
     fun changeBackgroundDownloads(context: Context, on: Boolean) {

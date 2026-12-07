@@ -60,6 +60,35 @@ fun SettingsScreen(onBack: () -> Unit, onOpenPodcasts: () -> Unit = {}, onOpenSp
     val context = LocalContext.current
     var page by rememberSaveable { mutableStateOf<String?>(null) }
     androidx.activity.compose.BackHandler(enabled = page != null) { page = null }
+    var chooseFile by remember { mutableStateOf(false) }
+    val filePicker = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.GetContent()) { uri: android.net.Uri? ->
+        if (uri != null) Thread {
+            val parsed = com.scell.moonlight.player.MoonlightFile.readUri(context.applicationContext, uri)
+            android.os.Handler(android.os.Looper.getMainLooper()).post {
+                if (parsed == null) android.widget.Toast.makeText(context, "That is not a Moonlight playlist file", android.widget.Toast.LENGTH_LONG).show()
+                else com.scell.moonlight.player.MoonlightFile.pending = parsed
+            }
+        }.start()
+    }
+    if (chooseFile) androidx.compose.material3.AlertDialog(
+        onDismissRequest = { chooseFile = false },
+        title = { Text("Open a playlist file") },
+        text = { Text("Choose the .moonlight file. If WhatsApp renamed it to .bin, choose that one: it is recognised by what is inside. Or paste playlist text you copied.") },
+        confirmButton = { androidx.compose.material3.TextButton(onClick = { chooseFile = false; filePicker.launch("*/*") }) { Text("Choose file") } },
+        dismissButton = {
+            Row {
+                androidx.compose.material3.TextButton(onClick = {
+                    chooseFile = false
+                    val cm = context.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+                    val text = cm.primaryClip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.coerceToText(context)?.toString().orEmpty()
+                    val parsed = com.scell.moonlight.player.MoonlightFile.parse(text)
+                    if (parsed == null) android.widget.Toast.makeText(context, "No playlist text on the clipboard", android.widget.Toast.LENGTH_LONG).show()
+                    else com.scell.moonlight.player.MoonlightFile.pending = parsed
+                }) { Text("Paste") }
+                androidx.compose.material3.TextButton(onClick = { chooseFile = false }) { Text("Cancel") }
+            }
+        },
+    )
 
     Column(Modifier.fillMaxSize().statusBarsPadding()) {
         Box(Modifier.fillMaxWidth().height(56.dp)) {
@@ -85,6 +114,7 @@ fun SettingsScreen(onBack: () -> Unit, onOpenPodcasts: () -> Unit = {}, onOpenSp
                     MenuRow(MoonIcons.Queue, "YouTube Music", "Sign in • Sync") { page = "YouTube Music" }
                     MenuRow(MoonIcons.Headphones, "Podcasts", "Channels • Downloads • Notifications") { page = "Podcasts" }
                     MenuRow(MoonIcons.Download, "Import from Spotify", "Bring a public playlist or album here", onOpenSpotify)
+                    MenuRow(MoonIcons.PlaylistAdd, "Open a playlist file", ".moonlight file or copied text") { chooseFile = true }
                     MenuRow(MoonIcons.PlaylistAdd, "Library", "Playlist covers • Duplicates • Backup") { page = "Library" }
                     MenuRow(MoonIcons.Refresh, "About and updates", "Version • App updates") { page = "About and updates" }
                 }
@@ -124,6 +154,7 @@ fun SettingsScreen(onBack: () -> Unit, onOpenPodcasts: () -> Unit = {}, onOpenSp
                     ChoiceRow("Normal (-14 LUFS)", AppSettings.loudLevel == "normal") { AppSettings.changeLoudLevel("normal") }
                     ChoiceRow("Loud (-11 LUFS, with a limiter)", AppSettings.loudLevel == "loud") { AppSettings.changeLoudLevel("loud") }
                     SwitchRow("Measure songs automatically", "New and unmeasured songs are measured in the background, one at a time.", AppSettings.autoAnalyse) { AppSettings.changeAutoAnalyse(it) }
+                    SwitchRow("Save results in the song files", "MP3 only. Written to a copy and swapped in, so other tags and the picture stay. A new phone or a restore then needs no measuring.", AppSettings.writeLoudnessTags) { AppSettings.changeWriteLoudnessTags(it) }
                     Column(Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
                         val w = com.scell.moonlight.player.LoudnessWorker
                         Text(if (w.running) "Measuring ${w.done} of ${w.total}" else "${com.scell.moonlight.player.LoudnessStore.count()} songs measured", color = tint.text, fontSize = 14.sp)

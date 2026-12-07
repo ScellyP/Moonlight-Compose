@@ -57,13 +57,45 @@ object LoudnessWorker {
             val f = File(path)
             if (!f.isFile || LoudnessStore.get(f) != null) return true
             val t0 = SystemClock.elapsedRealtime()
+            val mp3 = f.extension.equals("mp3", true)
+            if (mp3) com.scell.moonlight.Id3Tag.readLoudness(f)?.let { t ->
+                if (t[2].toInt() == LoudnessStore.VERSION) {          // measured on an earlier install: no need to decode again
+                    LoudnessStore.put(f, LoudnessMeter.Result(t[0], t[1]))
+                    lastInfo = "${f.name}: %.1f LUFS (from the file's tag)".format(t[0])
+                    return true
+                }
+            }
             val r = LoudnessMeter.measure(path)
             LoudnessStore.put(f, r)
+            if (r != null && mp3 && AppSettings.writeLoudnessTags) writeTag(f, r)
             val secs = (SystemClock.elapsedRealtime() - t0) / 1000.0
             lastInfo = if (r == null) "${f.name}: could not be measured"
             else "${f.name}: %.1f LUFS, peak %.1f dB, %.1f s".format(r.lufs, r.peakDb, secs)
             return r != null
         } finally { gate.release() }
+    }
+
+    /**
+     * Puts the measurement into the MP3's tag: a copy is written next to the song, checked by reading it back, given
+     * the old file's date, then swapped in. Never while the song is playing (its file is open). Any problem leaves the
+     * original untouched.
+     */
+    private fun writeTag(f: File, r: LoudnessMeter.Result) {
+        if (PlayerController.state.currentTrack?.id == f.path) return
+        val tmp = File(f.parentFile, "." + f.name + ".lufs.tmp")
+        try {
+            com.scell.moonlight.Id3Tag.copyWith(f, tmp, null, null, null, doubleArrayOf(r.lufs, r.peakDb, LoudnessStore.VERSION.toDouble()))
+            val back = com.scell.moonlight.Id3Tag.readLoudness(tmp)
+            val sane = back != null && Math.abs(back[0] - r.lufs) < 0.05 && tmp.length() > 0 && Math.abs(tmp.length() - f.length()) < 512 * 1024
+            if (sane) {
+                val date = f.lastModified()
+                tmp.setLastModified(date)
+                if (tmp.renameTo(f)) LoudnessStore.put(f, r)             // the file's size changed: record it so it is not measured again
+            }
+        } catch (e: Exception) {
+        } finally {
+            if (tmp.exists()) tmp.delete()
+        }
     }
 
     /** Measure every library song that has no measurement yet. */

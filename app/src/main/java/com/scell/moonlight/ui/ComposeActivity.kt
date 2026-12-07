@@ -139,6 +139,10 @@ class ComposeActivity : ComponentActivity() {
             MoonlightTheme(tint) {
                 val navController = rememberNavController()
                 val density = LocalDensity.current
+                val incoming = com.scell.moonlight.player.MoonlightFile.pending
+                androidx.compose.runtime.LaunchedEffect(incoming) {
+                    if (incoming != null) navController.navigate("moonlight-import") { launchSingleTop = true }
+                }
                 var chromeHeight by remember { mutableStateOf(0.dp) }
                 var lastBackMs by remember { mutableLongStateOf(0L) }
 
