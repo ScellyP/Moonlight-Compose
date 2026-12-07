@@ -71,6 +71,9 @@ object AppSettings {
     var syncYtm by mutableStateOf(false)
         private set
 
+    /** Reads everything from storage again (after a restore). */
+    fun reload(context: Context) { prefs = null; init(context) }
+
     fun init(context: Context) {
         if (prefs != null) return
         val p = context.applicationContext.getSharedPreferences("moonlight_settings", Context.MODE_PRIVATE)

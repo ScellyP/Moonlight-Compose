@@ -50,6 +50,22 @@ fun BackupSection() {
         "Restore from a backup", color = if (BackupTool.busy) tint.muted else tint.accent, fontSize = 15.sp, fontWeight = FontWeight.SemiBold,
         modifier = Modifier.fillMaxWidth().clickable(role = Role.Button, enabled = !BackupTool.busy) { picking = true }.padding(vertical = 12.dp),
     )
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    var settingsNote by remember { mutableStateOf("") }
+    Text(
+        "Restore settings and channels", color = tint.accent, fontSize = 15.sp, fontWeight = FontWeight.SemiBold,
+        modifier = Modifier.fillMaxWidth().clickable(role = Role.Button) {
+            settingsNote = "Restoring..."
+            Thread {
+                val r = com.scell.moonlight.player.SettingsBackup.restoreNow(ctx)
+                android.os.Handler(android.os.Looper.getMainLooper()).post { settingsNote = r }
+            }.start()
+        }.padding(vertical = 12.dp),
+    )
+    Text(
+        settingsNote.ifEmpty { "Your settings and followed podcast channels are copied to the Moonlight folder every time you leave the app, and come back by themselves after a reinstall." },
+        color = tint.muted, fontSize = 13.sp, modifier = Modifier.padding(bottom = 12.dp),
+    )
     Text(
         BackupTool.message.ifEmpty { "A backup is a ZIP file in your Downloads folder with your songs, playlists and covers. It can be opened without Moonlight." },
         color = tint.muted, fontSize = 13.sp,

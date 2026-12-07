@@ -93,6 +93,12 @@ class ComposeActivity : ComponentActivity() {
         downloaderAttached = true
     }
 
+    override fun onStop() {
+        super.onStop()
+        val app = applicationContext
+        Thread { com.scell.moonlight.player.SettingsBackup.write(app) }.start()      // the copy of settings and channels
+    }
+
     override fun onDestroy() {
         com.scell.moonlight.player.YtAccount.unbind()
         if (downloaderAttached) {
@@ -129,8 +135,10 @@ class ComposeActivity : ComponentActivity() {
         )
         super.onCreate(savedInstanceState)
         if (android.os.Build.VERSION.SDK_INT >= 29) window.isNavigationBarContrastEnforced = false
+        com.scell.moonlight.player.SettingsBackup.restoreIfFresh(this)
         com.scell.moonlight.player.AppSettings.init(this)
         com.scell.moonlight.player.PodcastHub.init(this)
+        com.scell.moonlight.player.SettingsBackup.restoreChannelsIfFresh(this)
         com.scell.moonlight.player.YtAccount.bind(youTubeSignIn.status(), { youTubeSignIn.start() }, { youTubeSignIn.signOut() })
         com.scell.moonlight.player.AppUpdate.start(this)
         attachDownloader()
