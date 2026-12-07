@@ -83,6 +83,10 @@ object PlayerController {
         }
     }
 
+    /** Every playlist name in the library, sorted: the choices of the autoplay blacklist. */
+    fun playlistNames(): List<String> =
+        tracksById.values.flatMap { it.playlists }.filter { it.isNotBlank() }.distinctBy { it.lowercase() }.sortedBy { it.lowercase() }
+
     fun setLibrary(tracks: List<Track>) {
         tracksById = tracks.associateBy { it.id }
         tracksByUri = tracks.associateBy { it.uri }
@@ -108,6 +112,9 @@ object PlayerController {
         val c = controller ?: return
         if (!AppSettings.btAutoStart || c.isPlaying || state.currentTrack == null) return
         if (!isBluetoothAudioConnected(ctx)) return
+        // A song that belongs only to playlists on the blacklist (Settings > Playback) is left alone.
+        val lists = state.currentTrack?.playlists.orEmpty()
+        if (lists.isNotEmpty() && lists.all { it in AppSettings.autoplayBlacklist }) return
         handler.post { togglePlay() }
     }
 

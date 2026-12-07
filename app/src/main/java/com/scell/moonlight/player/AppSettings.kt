@@ -52,6 +52,9 @@ object AppSettings {
     var downloadInDock by mutableStateOf(true)
         private set
     /** The dock's tab order (route names). */
+    /** Playlists whose songs never start by themselves when Bluetooth connects (by playlist name). */
+    var autoplayBlacklist by mutableStateOf<Set<String>>(emptySet())
+        private set
     var dockOrder by mutableStateOf(listOf("home", "songs", "search", "download"))
         private set
     /** Loudness target: "quiet" (-19 LUFS), "normal" (-14) or "loud" (-11). */
@@ -89,6 +92,7 @@ object AppSettings {
         loudLevel = p.getString("loudLevel", "normal").let { if (it == "quiet" || it == "loud") it!! else "normal" }
         autoAnalyse = p.getBoolean("autoAnalyse", true)
         downloadInDock = p.getBoolean("downloadInDock", true)
+        autoplayBlacklist = (p.getStringSet("autoplayBlacklist", emptySet()) ?: emptySet()).toSet()
         dockOrder = (p.getString("dockOrder", "") ?: "").split(',').map { it.trim() }.filter { it.isNotEmpty() }.ifEmpty { listOf("home", "songs", "search", "download") }
         writeLoudnessTags = p.getBoolean("writeLoudnessTags", true)
         LoudnessStore.init(context)
@@ -119,6 +123,10 @@ object AppSettings {
     }
     fun changeWriteLoudnessTags(on: Boolean) { writeLoudnessTags = on; prefs?.edit()?.putBoolean("writeLoudnessTags", on)?.apply() }
     fun changeDownloadInDock(on: Boolean) { downloadInDock = on; prefs?.edit()?.putBoolean("downloadInDock", on)?.apply() }
+    fun toggleAutoplayBlacklist(name: String) {
+        autoplayBlacklist = if (name in autoplayBlacklist) autoplayBlacklist - name else autoplayBlacklist + name
+        prefs?.edit()?.putStringSet("autoplayBlacklist", autoplayBlacklist.toSet())?.apply()
+    }
     fun changeDockOrder(order: List<String>) { dockOrder = order; prefs?.edit()?.putString("dockOrder", order.joinToString(","))?.apply() }
     fun changeAutoAnalyse(on: Boolean) { autoAnalyse = on; prefs?.edit()?.putBoolean("autoAnalyse", on)?.apply() }
     fun changeSyncYtm(on: Boolean) { syncYtm = on; prefs?.edit()?.putBoolean("syncYtm", on)?.apply() }

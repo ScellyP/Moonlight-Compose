@@ -881,6 +881,15 @@ class SongDownloader private constructor(
             if (fallbackClients) request.addOption("--extractor-args", FALLBACK_CLIENTS)
             YoutubeDL.getInstance().getInfo(request).url?.takeIf { it.startsWith("http") }
         } catch (e: Exception) { null }
+        // Streaming never used to refresh yt-dlp, so after YouTube changed something it stayed broken until a
+        // download happened to update it. Refresh here too, and once more by force when everything failed.
+        refreshYtDlpIfDue()
+        ask(false)?.let { return it }
+        ask(true)?.let { return it }
+        val prefs = appContext.getSharedPreferences("song_downloader", android.content.Context.MODE_PRIVATE)
+        if (System.currentTimeMillis() - prefs.getLong("ytdlpForcedAt", 0L) < 30L * 60 * 1000) return null
+        prefs.edit().putLong("ytdlpForcedAt", System.currentTimeMillis()).apply()
+        if (updateYtDlp() == null) return null
         return ask(false) ?: ask(true)
     }
 

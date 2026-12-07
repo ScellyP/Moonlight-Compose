@@ -17,7 +17,8 @@ import java.util.concurrent.Executors
  */
 object YtSync {
     private const val BASE = "https://music.youtube.com/youtubei/v1"
-    private const val CLIENT = "\"client\":{\"clientName\":\"WEB_REMIX\",\"clientVersion\":\"1.20240101.01.00\",\"hl\":\"en\",\"gl\":\"US\"}"
+    private val CLIENT: String
+        get() = "\"client\":{\"clientName\":\"WEB_REMIX\",\"clientVersion\":\"" + com.scell.moonlight.YtMusicBrowse.remixVersion + "\",\"hl\":\"en\",\"gl\":\"US\"}"
 
     private var appContext: Context? = null
     private val worker = Executors.newSingleThreadExecutor()

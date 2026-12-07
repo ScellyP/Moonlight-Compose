@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -178,6 +179,30 @@ fun SettingsScreen(onBack: () -> Unit, onOpenPodcasts: () -> Unit = {}, onOpenSp
                 }
 
                 SwitchRow("Start with Bluetooth", "When the app opens with headphones, a speaker or a car connected over Bluetooth, the last song starts by itself.", AppSettings.btAutoStart) { AppSettings.changeBtAutoStart(it) }
+                if (AppSettings.btAutoStart) {
+                    var blDialog by remember { mutableStateOf(false) }
+                    MenuRow(MoonIcons.Headphones, "Never start by themselves", if (AppSettings.autoplayBlacklist.isEmpty()) "No playlists chosen" else "${AppSettings.autoplayBlacklist.size} playlists") { blDialog = true }
+                    if (blDialog) {
+                        val names = remember { (com.scell.moonlight.player.PlayerController.playlistNames() + AppSettings.autoplayBlacklist).distinctBy { it.lowercase() }.sortedBy { it.lowercase() } }
+                        androidx.compose.material3.AlertDialog(
+                            onDismissRequest = { blDialog = false },
+                            title = { Text("Never start by themselves") },
+                            text = {
+                                androidx.compose.foundation.lazy.LazyColumn(Modifier.fillMaxWidth().heightIn(max = 380.dp)) {
+                                    item { Text("A song that is only in the playlists ticked here is not started when Bluetooth connects.", color = tint.muted, fontSize = 13.sp, modifier = Modifier.padding(bottom = 8.dp)) }
+                                    items(names.size) { n ->
+                                        val name = names[n]
+                                        Row(Modifier.fillMaxWidth().clickable { AppSettings.toggleAutoplayBlacklist(name) }.padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                                            androidx.compose.material3.Checkbox(checked = name in AppSettings.autoplayBlacklist, onCheckedChange = { AppSettings.toggleAutoplayBlacklist(name) })
+                                            Text(name, color = tint.text, fontSize = 16.sp, modifier = Modifier.padding(start = 8.dp))
+                                        }
+                                    }
+                                }
+                            },
+                            confirmButton = { androidx.compose.material3.TextButton(onClick = { blDialog = false }) { Text("Done", color = tint.accent) } },
+                        )
+                    }
+                }
                 GroupTitle("Share button")
                 Text("What the share button on Now playing sends.", color = tint.muted, fontSize = 13.sp)
                 ChoiceRow("The song file", AppSettings.shareMode == "file") { AppSettings.changeShareMode("file") }
