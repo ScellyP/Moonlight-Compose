@@ -913,7 +913,7 @@ class PodcastManager private constructor(private val app: Context) {
 
     private fun openApp(): PendingIntent =
         PendingIntent.getActivity(
-            app, 3, Intent(app, MainActivity::class.java).apply { flags = Intent.FLAG_ACTIVITY_SINGLE_TOP },
+            app, 3, Intent(app, com.scell.moonlight.ui.ComposeActivity::class.java).apply { flags = Intent.FLAG_ACTIVITY_SINGLE_TOP },
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
 

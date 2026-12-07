@@ -93,6 +93,15 @@ class ComposeActivity : ComponentActivity() {
         downloaderAttached = true
     }
 
+    // Android 13+: the playback and download notifications need this permission, asked once at the start.
+    private val notificationPermission = registerForActivityResult(androidx.activity.result.contract.ActivityResultContracts.RequestPermission()) { }
+
+    override fun onNewIntent(intent: android.content.Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        com.scell.moonlight.player.ShareIntake.handle(intent)
+    }
+
     override fun onStop() {
         super.onStop()
         val app = applicationContext
@@ -142,6 +151,10 @@ class ComposeActivity : ComponentActivity() {
         com.scell.moonlight.player.YtAccount.bind(youTubeSignIn.status(), { youTubeSignIn.start() }, { youTubeSignIn.signOut() })
         com.scell.moonlight.player.AppUpdate.start(this)
         attachDownloader()
+        com.scell.moonlight.player.ShareIntake.handle(intent)
+        if (android.os.Build.VERSION.SDK_INT >= 33 &&
+            checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED
+        ) notificationPermission.launch(android.Manifest.permission.POST_NOTIFICATIONS)
 
         setContent {
             val tint = rememberTint(if (com.scell.moonlight.player.AppSettings.coverTint) PlayerController.state.currentTrack?.id else null)
@@ -151,6 +164,14 @@ class ComposeActivity : ComponentActivity() {
                 val incoming = com.scell.moonlight.player.MoonlightFile.pending
                 androidx.compose.runtime.LaunchedEffect(incoming) {
                     if (incoming != null) navController.navigate("moonlight-import") { launchSingleTop = true }
+                }
+                val sharedLink = com.scell.moonlight.player.ShareIntake.link
+                androidx.compose.runtime.LaunchedEffect(sharedLink) {
+                    if (sharedLink != null) {
+                        navController.navigate(Routes.Download.route) { launchSingleTop = true }
+                        com.scell.moonlight.player.DownloadWizard.pasteText(sharedLink)
+                        com.scell.moonlight.player.ShareIntake.link = null
+                    }
                 }
                 var chromeHeight by remember { mutableStateOf(0.dp) }
                 var lastBackMs by remember { mutableLongStateOf(0L) }

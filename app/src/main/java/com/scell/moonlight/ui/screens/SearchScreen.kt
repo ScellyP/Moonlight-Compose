@@ -35,7 +35,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.rememberCoroutineScope
 import kotlinx.coroutines.delay
-import com.scell.moonlight.MainActivity
 import com.scell.moonlight.YtMusicBrowse
 import com.scell.moonlight.player.Ytm
 import androidx.compose.runtime.collectAsState

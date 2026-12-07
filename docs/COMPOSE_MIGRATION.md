@@ -19,7 +19,7 @@ structured like Spotui, keeping every existing Moonlight feature and data format
 | 6 | Podcasts, settings drawer, dialogs, fonts, moon theme, core-splashscreen | |
 | 7 | Remove WebView, JS bridge and assets | |
 
-Until Stage 7 the old UI still works: Home has an "Open classic UI" button that launches MainActivity.
+Stage 7 is done: the old WebView UI (MainActivity, the JS bridge and the page assets) is removed. Only `assets/whats-new.txt` remains, and the YouTube sign-in still uses a WebView (YouTubeSignIn.kt) because Google's login page needs one.
 Hilt/KSP is deliberately left out of Stage 0 and is added in Stage 1 together with the first ViewModel.
 
 ## Licensing approach

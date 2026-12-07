@@ -46,7 +46,7 @@
         android:usesCleartextTraffic="false">
 
         <!-- Stage 0 of the Compose migration: the new native UI is the launcher. The old WebView UI
-             (MainActivity below) stays fully working and is opened from the "Classic UI" button. -->
+             is gone. -->
         <activity
             android:name=".ui.ComposeActivity"
             android:exported="true"
@@ -57,14 +57,7 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
-        </activity>
-
-        <activity
-            android:name=".MainActivity"
-            android:exported="true"
-            android:launchMode="singleTask"
-            android:configChanges="orientation|screenSize|keyboardHidden"
-            android:theme="@style/Theme.Moonlight">
+            <!-- Links shared from YouTube, a browser or a chat go to the downloader. -->
             <intent-filter>
                 <action android:name="android.intent.action.SEND" />
                 <category android:name="android.intent.category.DEFAULT" />
@@ -130,15 +123,6 @@
                 android:name="android.support.FILE_PROVIDER_PATHS"
                 android:resource="@xml/share_paths" />
         </provider>
-
-        <!-- Background update check (BackgroundUpdater.kt): about every 6 hours, Wi-Fi only. -->
-        <service
-            android:name=".UpdateJobService"
-            android:permission="android.permission.BIND_JOB_SERVICE"
-            android:exported="false" />
-        <receiver
-            android:name=".UpdateInstallReceiver"
-            android:exported="false" />
 
         <!-- Podcasts (Podcasts.kt): looks for new videos of the followed channels about every 30 minutes, and the
              Download button of a "New from ..." notification. -->

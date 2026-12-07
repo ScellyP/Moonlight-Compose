@@ -12,7 +12,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
-import com.scell.moonlight.MainActivity
 import com.scell.moonlight.ui.activityViewModel
 import com.scell.moonlight.ui.screens.DownloadScreen
 import com.scell.moonlight.ui.screens.HomeScreen
@@ -77,6 +76,3 @@ fun MoonlightNavHost(navController: NavHostController, modifier: Modifier = Modi
     }
 }
 
-private fun openClassicUi(context: Context) {
-    context.startActivity(Intent(context, MainActivity::class.java))
-}
