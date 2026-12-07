@@ -38,6 +38,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
@@ -258,7 +259,28 @@ private fun Stage(playlists: List<String>, vm: PlayerViewModel) {
                 }
             }
             Step.NAME -> if (item != null) {
-                TrackCover(item.path, Modifier.size(200.dp), 72.dp, RoundedCornerShape(8.dp))
+                // Only a single song downloaded here gets this: tap the picture to choose which part becomes the cover.
+                var cropOpen by remember(item) { mutableStateOf(false) }
+                val cut = remember(item.cropped) { item.cropped?.let { android.graphics.BitmapFactory.decodeByteArray(it, 0, it.size)?.asImageBitmap() } }
+                Box(Modifier.size(200.dp).clip(RoundedCornerShape(8.dp)).clickable(role = androidx.compose.ui.semantics.Role.Button) { cropOpen = true }) {
+                    if (cut != null) androidx.compose.foundation.Image(cut, null, modifier = Modifier.fillMaxSize())
+                    else TrackCover(item.path, Modifier.fillMaxSize(), 72.dp, RoundedCornerShape(8.dp))
+                }
+                Text("Tap the picture to choose the cover", color = tint.muted, fontSize = 13.sp)
+                if (cropOpen) {
+                    val full = remember(item.path) { try { com.scell.moonlight.Id3Tag.readCover(java.io.File(item.path)) } catch (e: Exception) { null } }
+                    if (full == null) { cropOpen = false; android.widget.Toast.makeText(context, "This song has no picture to choose from", android.widget.Toast.LENGTH_SHORT).show() }
+                    else CoverCropDialog(
+                        full,
+                        onSave = { jpeg -> item.cropped = jpeg; cropOpen = false },
+                        onCancel = { cropOpen = false },
+                        onRect = { x, y, s -> com.scell.moonlight.SongDownloader.getInstance(context.applicationContext).setCrop(item.path, x, y, s) },
+                        onReset = {
+                            com.scell.moonlight.SongDownloader.getInstance(context.applicationContext).setCrop(item.path, 0f, 0f, -1f)
+                            item.cropped = null; cropOpen = false
+                        },
+                    )
+                }
                 var text by remember(item) { mutableStateOf(item.name) }
                 Box(
                     Modifier.fillMaxWidth().height(52.dp).background(tint.text.copy(alpha = 0.10f), RoundedCornerShape(8.dp)).padding(horizontal = 14.dp),

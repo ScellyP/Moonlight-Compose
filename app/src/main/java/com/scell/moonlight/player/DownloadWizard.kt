@@ -44,6 +44,8 @@ class WizardItem(val url: String) {
     var downloaded by mutableStateOf("")
     var total by mutableStateOf("")
     var jobId = ""
+    /** The cut-out chosen for the cover in the naming step (a JPEG), or null for the whole thumbnail. */
+    var cropped by mutableStateOf<ByteArray?>(null)
 }
 
 /**

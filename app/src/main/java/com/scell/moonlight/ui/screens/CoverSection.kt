@@ -114,7 +114,13 @@ fun CoverSection() {
 
 /** Drag the square to move it, slide to resize it. */
 @Composable
-fun CoverCropDialog(picture: ByteArray, onSave: (ByteArray) -> Unit, onCancel: () -> Unit) {
+fun CoverCropDialog(
+    picture: ByteArray, onSave: (ByteArray) -> Unit, onCancel: () -> Unit,
+    /** Also told the square itself: its corner and side as shares of the picture (what the downloader wants). */
+    onRect: ((x: Float, y: Float, size: Float) -> Unit)? = null,
+    /** Adds a "Whole picture" button that undoes any cut-out. */
+    onReset: (() -> Unit)? = null,
+) {
     val bitmap = remember(picture) { BitmapFactory.decodeByteArray(picture, 0, picture.size) }
     if (bitmap == null) { onCancel(); return }
     val image = remember(bitmap) { bitmap.asImageBitmap() }
@@ -158,9 +164,14 @@ fun CoverCropDialog(picture: ByteArray, onSave: (ByteArray) -> Unit, onCancel: (
         confirmButton = {
             TextButton(onClick = {
                 val out = CoverCrop.crop(picture, cx, cy, size)
-                if (out != null) onSave(out) else onCancel()
+                if (out != null) { onRect?.invoke(cx, cy, size); onSave(out) } else onCancel()
             }) { Text("Save") }
         },
-        dismissButton = { TextButton(onClick = onCancel) { Text("Cancel") } },
+        dismissButton = {
+            androidx.compose.foundation.layout.Row {
+                if (onReset != null) TextButton(onClick = onReset) { Text("Whole picture") }
+                TextButton(onClick = onCancel) { Text("Cancel") }
+            }
+        },
     )
 }
