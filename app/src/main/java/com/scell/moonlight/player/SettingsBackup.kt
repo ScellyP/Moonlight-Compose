@@ -93,7 +93,8 @@ object SettingsBackup {
         val arr = root.optJSONArray("settings") ?: return
         for (i in 0 until arr.length()) {
             val o = arr.optJSONObject(i) ?: continue
-            val k = o.optString("k").ifEmpty { continue }
+            val k = o.optString("k")
+            if (k.isEmpty()) continue
             if (isPrivate(k)) continue
             when (o.optString("t")) {
                 "b" -> ed.putBoolean(k, o.optBoolean("v"))
@@ -120,7 +121,8 @@ object SettingsBackup {
         var added = 0
         for (i in 0 until saved.length()) {
             val c = saved.optJSONObject(i) ?: continue
-            val id = c.optString("id").ifEmpty { continue }
+            val id = c.optString("id")
+            if (id.isEmpty()) continue
             if (id !in haveIds) {
                 if (manager.addChannel("https://www.youtube.com/channel/$id") != null) continue
                 added++
