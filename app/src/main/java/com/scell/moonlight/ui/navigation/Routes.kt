@@ -21,6 +21,13 @@ sealed class Routes(val route: String, val label: String, val icon: ImageVector)
     companion object {
         // A getter, not a stored value: the objects above extend Routes, so initialising Routes.Home runs this
         // companion first, and a stored list would capture Home/Songs/... while they are still null.
-        val tabs: List<Routes> get() = listOf(Home, Songs, Search, Download)
+        val defaultTabs: List<Routes> get() = listOf(Home, Songs, Search, Download)
+
+        /** The dock's tabs in the order chosen in Settings (Content and display > Dock order). */
+        val tabs: List<Routes> get() {
+            val order = com.scell.moonlight.player.AppSettings.dockOrder
+            val shown = if (com.scell.moonlight.player.AppSettings.downloadInDock) defaultTabs else defaultTabs.filter { it != Download }
+            return shown.sortedBy { t -> order.indexOf(t.route).let { if (it < 0) 99 else it } }
+        }
     }
 }

@@ -48,6 +48,12 @@ object AppSettings {
         private set
     var preventClipping by mutableStateOf(true)
         private set
+    /** False: the Download button leaves the dock and is opened from Settings instead. */
+    var downloadInDock by mutableStateOf(true)
+        private set
+    /** The dock's tab order (route names). */
+    var dockOrder by mutableStateOf(listOf("home", "songs", "search", "download"))
+        private set
     /** Loudness target: "quiet" (-19 LUFS), "normal" (-14) or "loud" (-11). */
     var loudLevel by mutableStateOf("normal")
         private set
@@ -82,6 +88,8 @@ object AppSettings {
         preventClipping = p.getBoolean("preventClipping", true)
         loudLevel = p.getString("loudLevel", "normal").let { if (it == "quiet" || it == "loud") it!! else "normal" }
         autoAnalyse = p.getBoolean("autoAnalyse", true)
+        downloadInDock = p.getBoolean("downloadInDock", true)
+        dockOrder = (p.getString("dockOrder", "") ?: "").split(',').map { it.trim() }.filter { it.isNotEmpty() }.ifEmpty { listOf("home", "songs", "search", "download") }
         writeLoudnessTags = p.getBoolean("writeLoudnessTags", true)
         LoudnessStore.init(context)
         syncYtm = p.getBoolean("syncYtm", false)
@@ -110,6 +118,8 @@ object AppSettings {
         prefs?.edit()?.putString("loudLevel", loudLevel)?.apply(); PlayerController.refreshGain()
     }
     fun changeWriteLoudnessTags(on: Boolean) { writeLoudnessTags = on; prefs?.edit()?.putBoolean("writeLoudnessTags", on)?.apply() }
+    fun changeDownloadInDock(on: Boolean) { downloadInDock = on; prefs?.edit()?.putBoolean("downloadInDock", on)?.apply() }
+    fun changeDockOrder(order: List<String>) { dockOrder = order; prefs?.edit()?.putString("dockOrder", order.joinToString(","))?.apply() }
     fun changeAutoAnalyse(on: Boolean) { autoAnalyse = on; prefs?.edit()?.putBoolean("autoAnalyse", on)?.apply() }
     fun changeSyncYtm(on: Boolean) { syncYtm = on; prefs?.edit()?.putBoolean("syncYtm", on)?.apply() }
     fun changeBackgroundDownloads(context: Context, on: Boolean) {

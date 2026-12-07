@@ -72,6 +72,7 @@ fun MoonlightNavHost(navController: NavHostController, modifier: Modifier = Modi
             onBack = { navController.popBackStack() },
             onOpenPodcasts = { navController.navigate("podcasts") { launchSingleTop = true } },
             onOpenSpotify = { navController.navigate("spotify-import") { launchSingleTop = true } },
+            onOpenDownloads = { navController.navigate(Routes.Download.route) { launchSingleTop = true } },
         ) }
     }
 }

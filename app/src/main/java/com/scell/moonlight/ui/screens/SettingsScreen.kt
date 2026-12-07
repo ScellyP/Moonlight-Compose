@@ -55,7 +55,7 @@ import com.scell.moonlight.ui.theme.LocalTint
  * theme and the rest follow in later stages.
  */
 @Composable
-fun SettingsScreen(onBack: () -> Unit, onOpenPodcasts: () -> Unit = {}, onOpenSpotify: () -> Unit = {}) {
+fun SettingsScreen(onBack: () -> Unit, onOpenPodcasts: () -> Unit = {}, onOpenSpotify: () -> Unit = {}, onOpenDownloads: () -> Unit = {}) {
     val tint = LocalTint.current
     val context = LocalContext.current
     var page by rememberSaveable { mutableStateOf<String?>(null) }
@@ -107,6 +107,7 @@ fun SettingsScreen(onBack: () -> Unit, onOpenPodcasts: () -> Unit = {}, onOpenSp
         ) {
             when (page) {
                 null -> {
+                    if (!AppSettings.downloadInDock) MenuRow(MoonIcons.Download, "Download songs", "Paste a link, search and downloads", onOpenDownloads)
                     MenuRow(MoonIcons.Settings, "Content and display", "Your name • Sky effects • Light theme") { page = "Content and display" }
                     MenuRow(MoonIcons.MoonMusic, "Colours", "Cover colours • Accent colour") { page = "Colours" }
                     MenuRow(MoonIcons.Headphones, "Playback", "Crossfade • Volume • Bluetooth") { page = "Playback" }
@@ -120,6 +121,15 @@ fun SettingsScreen(onBack: () -> Unit, onOpenPodcasts: () -> Unit = {}, onOpenSp
                 }
                 "Content and display" -> {
                 NameRow()
+                var dockDialog by remember { mutableStateOf(false) }
+                Row(Modifier.fillMaxWidth().clickable(role = androidx.compose.ui.semantics.Role.Button) { dockDialog = true }.padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text("Dock order", color = tint.text, fontSize = 17.sp, fontWeight = FontWeight.Medium)
+                        Text("Change the order of the buttons at the bottom.", color = tint.muted, fontSize = 13.sp)
+                    }
+                    Text("Change", color = tint.accent, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                }
+                if (dockDialog) DockOrderDialog { dockDialog = false }
                 SwitchRow("Star pattern", "Random starfield pattern in the background.", AppSettings.starPattern) { AppSettings.changeStarPattern(it) }
                 SwitchRow("Twinkling stars", "Turn off for still stars. Calmer, and a little easier on the battery.", AppSettings.animatedSky) { AppSettings.changeAnimatedSky(it) }
                 SwitchRow("Random comets", "Occasional shooting stars drifting across the night sky.", AppSettings.randomComets) { AppSettings.changeRandomComets(it) }
