@@ -175,7 +175,12 @@ object PodcastHub {
     fun setKeep(channelId: String, count: Int) { Thread { manager().setKeep(channelId, count); main.post { refresh() } }.start() }
     fun deleteDownloads(channelId: String) { Thread { manager().deleteAllDownloads(channelId); main.post { refresh() } }.start() }
     fun setSpeed(channelId: String, speed: Double) {
-        Thread { manager().setSpeed(channelId, speed); main.post { refresh(); PlayerController.refreshSpeed() } }.start()
+        Thread {
+            manager().setSpeed(channelId, speed)
+            // Read the list again first, so the speed the player looks up is the new one.
+            val list = try { parse(manager().listJson()) } catch (e: Exception) { null }
+            main.post { if (list != null) channels = list; PlayerController.refreshSpeed() }
+        }.start()
     }
 
     /** The playback speed chosen for the channel an episode belongs to; 1 for everything else. */

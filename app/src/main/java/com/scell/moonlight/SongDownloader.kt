@@ -894,12 +894,13 @@ class SongDownloader private constructor(
      */
     fun resolveStreamUrl(videoId: String): String? {
         if (ensureEngine() != null) return null
-        fun ask(fallbackClients: Boolean): String? = try {
+        fun ask(fallbackClients: Boolean, withAccount: Boolean = false): String? = try {
             val request = YoutubeDLRequest("https://www.youtube.com/watch?v=$videoId")
                 .addOption("--no-playlist")
                 .addOption("-f", "bestaudio[ext=m4a]/bestaudio")
                 .addOption("--no-warnings")
             if (fallbackClients) request.addOption("--extractor-args", FALLBACK_CLIENTS)
+            if (withAccount) cookiesCopy(appContext.cacheDir)?.let { request.addOption("--cookies", it.absolutePath) }
             YoutubeDL.getInstance().getInfo(request).url?.takeIf { it.startsWith("http") }
         } catch (e: Exception) { null }
         // Streaming never used to refresh yt-dlp, so after YouTube changed something it stayed broken until a
@@ -907,6 +908,8 @@ class SongDownloader private constructor(
         refreshYtDlpIfDue()
         ask(false)?.let { return it }
         ask(true)?.let { return it }
+        // The signed-in account is the last resort (age-restricted or members-only videos).
+        if (cookiesCopy(appContext.cacheDir) != null) ask(false, true)?.let { return it }
         val prefs = appContext.getSharedPreferences("song_downloader", android.content.Context.MODE_PRIVATE)
         if (System.currentTimeMillis() - prefs.getLong("ytdlpForcedAt", 0L) < 30L * 60 * 1000) return null
         prefs.edit().putLong("ytdlpForcedAt", System.currentTimeMillis()).apply()

@@ -17,6 +17,7 @@ object ShareIntake {
         if (intent == null || intent.action != Intent.ACTION_SEND) return
         val type = intent.type ?: return
         if (!type.startsWith("text/")) return
+        intent.action = null              // handled once: a recreated activity must not do it again
         val text = intent.getStringExtra(Intent.EXTRA_TEXT) ?: intent.getCharSequenceExtra(Intent.EXTRA_TEXT)?.toString() ?: return
         if (text.contains("# Moonlight playlist links") || text.contains("# name:")) {
             MoonlightFile.parse(text, "Shared Playlist")?.let { MoonlightFile.pending = it }
