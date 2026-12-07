@@ -608,6 +608,8 @@ class SongDownloader private constructor(
                 val title = json.optString("title", "Playlist")
                 val entries = json.optJSONArray("entries") ?: org.json.JSONArray()
                 val tracks = org.json.JSONArray()
+                val titles = org.json.JSONArray()
+                val artists = org.json.JSONArray()
                 for (i in 0 until entries.length()) {
                     val entry = entries.optJSONObject(i) ?: continue
                     val trackUrl = entry.optString("url").takeIf { it.isNotBlank() }
@@ -617,10 +619,14 @@ class SongDownloader private constructor(
                     val full = if (trackUrl.startsWith("http")) trackUrl
                                else "https://www.youtube.com/watch?v=$trackUrl"
                     tracks.put(full)
+                    titles.put(entry.optString("title", ""))
+                    artists.put((entry.optString("uploader", "").ifEmpty { entry.optString("channel", "") }).removeSuffix(" - Topic"))
                 }
                 val result = org.json.JSONObject()
                     .put("title", cleanFolderNameKt(title))
                     .put("tracks", tracks)
+                    .put("titles", titles)
+                    .put("artists", artists)
                 main.post {
                     onPage("onPlaylistInfo", "${org.json.JSONObject.quote(jobId)}, ${result}")
                 }

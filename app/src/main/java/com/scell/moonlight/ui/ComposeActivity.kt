@@ -76,6 +76,7 @@ class ComposeActivity : ComponentActivity() {
             },
             onStatus = { id, status, message -> com.scell.moonlight.player.DownloadEvents.status(id, status, message) },
             onPage = { fn, args ->
+                if (fn == "onPlaylistInfo") com.scell.moonlight.player.PlaylistLink.onInfo(args)
                 if (fn == "onSongDownloadProgress") com.scell.moonlight.player.DownloadEvents.progress(args)
                 if (fn == "onYtmBulkProgress") {
                     try {

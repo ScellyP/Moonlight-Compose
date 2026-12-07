@@ -193,6 +193,11 @@ object DownloadWizard {
     }
 
     fun pasteText(text: String) {
+        PlaylistLink.find(text)?.let { url ->
+            val ctx = appContext
+            if (ctx != null && PlaylistLink.start(ctx, url)) showMessage("Reading the playlist...") else showMessage("Busy with another download. Try again in a moment.")
+            return
+        }
         val links = parseLinks(text)
         if (links.isEmpty()) { showMessage("No song link on the clipboard. Copy a link, then tap again."); return }
         start(links)
