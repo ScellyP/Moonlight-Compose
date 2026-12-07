@@ -48,6 +48,13 @@ object AppSettings {
         private set
     var preventClipping by mutableStateOf(true)
         private set
+    /** Loudness target: "quiet" (-19 LUFS), "normal" (-14) or "loud" (-11). */
+    var loudLevel by mutableStateOf("normal")
+        private set
+    /** Measure new and unmeasured songs in the background. */
+    var autoAnalyse by mutableStateOf(true)
+        private set
+    val targetLufs: Double get() = when (loudLevel) { "quiet" -> -19.0; "loud" -> -11.0; else -> -14.0 }
     /** Report plays and likes to the signed-in YouTube Music account (off by default). */
     var syncYtm by mutableStateOf(false)
         private set
@@ -70,6 +77,9 @@ object AppSettings {
         crossfadeSeconds = p.getInt("crossfadeSeconds", 0).coerceIn(0, 12)
         gainMode = p.getString("gainMode", "off").let { if (it == "track" || it == "album") it!! else "off" }
         preventClipping = p.getBoolean("preventClipping", true)
+        loudLevel = p.getString("loudLevel", "normal").let { if (it == "quiet" || it == "loud") it!! else "normal" }
+        autoAnalyse = p.getBoolean("autoAnalyse", true)
+        LoudnessStore.init(context)
         syncYtm = p.getBoolean("syncYtm", false)
         YtSync.init(context)
     }
@@ -91,6 +101,11 @@ object AppSettings {
         PlayerController.refreshGain()
     }
     fun changePreventClipping(on: Boolean) { preventClipping = on; prefs?.edit()?.putBoolean("preventClipping", on)?.apply(); PlayerController.refreshGain() }
+    fun changeLoudLevel(v: String) {
+        loudLevel = if (v == "quiet" || v == "loud") v else "normal"
+        prefs?.edit()?.putString("loudLevel", loudLevel)?.apply(); PlayerController.refreshGain()
+    }
+    fun changeAutoAnalyse(on: Boolean) { autoAnalyse = on; prefs?.edit()?.putBoolean("autoAnalyse", on)?.apply() }
     fun changeSyncYtm(on: Boolean) { syncYtm = on; prefs?.edit()?.putBoolean("syncYtm", on)?.apply() }
     fun changeBackgroundDownloads(context: Context, on: Boolean) {
         backgroundDownloads = on

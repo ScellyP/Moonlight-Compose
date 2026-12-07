@@ -112,12 +112,26 @@ fun SettingsScreen(onBack: () -> Unit, onOpenPodcasts: () -> Unit = {}, onOpenSp
                     )
                 }
                 Text("Volume normalisation", color = tint.text, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 8.dp))
-                Text("Levels songs using the ReplayGain tags in the files. Songs without tags are left alone.", color = tint.muted, fontSize = 12.sp)
+                Text("Measures how loud each song really is and sets its volume to the level below. Songs not measured yet use their ReplayGain tags, if any.", color = tint.muted, fontSize = 12.sp)
                 ChoiceRow("Off", AppSettings.gainMode == "off") { AppSettings.changeGainMode("off") }
                 ChoiceRow("Track: every song the same loudness", AppSettings.gainMode == "track") { AppSettings.changeGainMode("track") }
                 ChoiceRow("Album: keeps an album's own dynamics", AppSettings.gainMode == "album") { AppSettings.changeGainMode("album") }
                 if (AppSettings.gainMode != "off") {
-                    SwitchRow("Prevent clipping", "Never raise a song past full scale, even if its tag asks for more.", AppSettings.preventClipping) { AppSettings.changePreventClipping(it) }
+                    Text("Level", color = tint.text, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 8.dp))
+                    ChoiceRow("Quiet (-19 LUFS)", AppSettings.loudLevel == "quiet") { AppSettings.changeLoudLevel("quiet") }
+                    ChoiceRow("Normal (-14 LUFS)", AppSettings.loudLevel == "normal") { AppSettings.changeLoudLevel("normal") }
+                    ChoiceRow("Loud (-11 LUFS, with a limiter)", AppSettings.loudLevel == "loud") { AppSettings.changeLoudLevel("loud") }
+                    SwitchRow("Measure songs automatically", "New and unmeasured songs are measured in the background, one at a time.", AppSettings.autoAnalyse) { AppSettings.changeAutoAnalyse(it) }
+                    Column(Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
+                        val w = com.scell.moonlight.player.LoudnessWorker
+                        Text(if (w.running) "Measuring ${w.done} of ${w.total}" else "${com.scell.moonlight.player.LoudnessStore.count()} songs measured", color = tint.text, fontSize = 14.sp)
+                        if (w.running) androidx.compose.material3.LinearProgressIndicator(progress = { if (w.total == 0) 0f else w.done.toFloat() / w.total }, color = tint.accent, modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp))
+                        if (w.lastInfo.isNotEmpty()) Text("Last: ${w.lastInfo}", color = tint.muted, fontSize = 12.sp)
+                        androidx.compose.material3.TextButton(onClick = { if (w.running) w.stop() else w.start(true) }) {
+                            Text(if (w.running) "Stop" else "Measure library now", color = tint.accent)
+                        }
+                    }
+                    SwitchRow("Prevent clipping", "Never raise a song past its own peak (Loud mode lets the limiter handle it).", AppSettings.preventClipping) { AppSettings.changePreventClipping(it) }
                 }
 
                 SwitchRow("Start with Bluetooth", "When the app opens with headphones, a speaker or a car connected over Bluetooth, the last song starts by itself.", AppSettings.btAutoStart) { AppSettings.changeBtAutoStart(it) }

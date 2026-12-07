@@ -69,6 +69,7 @@ class PlayerViewModel(app: Application) : AndroidViewModel(app) {
             val list = withContext(Dispatchers.IO) { LibraryScanner(app).scan() }
             _tracks.value = list
             PlayerController.setLibrary(list)
+            LoudnessWorker.onLibrary(list)
             _scanning.value = false
             pendingPlay?.let { (path, playlist) ->
                 val ids = (if (playlist.isEmpty()) list else list.filter { t -> t.playlists.any { it.equals(playlist, true) } }).map { it.id }

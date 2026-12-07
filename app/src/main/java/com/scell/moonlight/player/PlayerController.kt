@@ -336,6 +336,16 @@ object PlayerController {
         if (YtStream.isOnline(id)) return Gain(1f, 0f)
         val mode = AppSettings.gainMode
         if (mode == "off") return Gain(1f, 0f)
+        val m = LoudnessStore.get(File(id))
+        if (m != null) {
+            val use = (if (mode == "album") LoudnessWorker.albumLoudness(id) else null) ?: LoudnessMeter.Result(m.lufs, m.peakDb)
+            var db = AppSettings.targetLufs - use.lufs
+            // Quiet/Normal keep peaks under -1 dB; Loud may go past it, the limiter (LoudnessEnhancer) catches the rest.
+            if (AppSettings.preventClipping) db = minOf(db, (if (AppSettings.loudLevel == "loud") 2.0 else -1.0) - use.peakDb)
+            db = db.coerceIn(-24.0, 12.0)
+            return Gain(if (db < 0) Math.pow(10.0, db / 20.0).toFloat() else 1f, if (db > 0) db.toFloat() else 0f)
+        }
+        LoudnessWorker.measureSoon(id)
         val rg = tagCache.getOrPut(id) { (try { ReplayGainReader.read(File(id)) } catch (e: Exception) { null }) ?: noTags }
         val t = rg.trackDb
         val a = rg.albumDb
