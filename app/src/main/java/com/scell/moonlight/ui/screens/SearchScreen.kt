@@ -111,8 +111,9 @@ fun SearchScreen(onOpenList: (String?) -> Unit, vm: PlayerViewModel = activityVi
     var sheetTrack by remember { mutableStateOf<Track?>(null) }
 
     val index = remember(tracks) { SongSearch.index(tracks) }
-    val rows = remember(tracks) {
-        val names = tracks.flatMap { it.playlists }.distinct().sortedBy { it.lowercase() }
+    val recentIds by com.scell.moonlight.player.SongMemory.recent.collectAsState()
+    val rows = remember(tracks, recentIds) {
+        val names = com.scell.moonlight.player.PlaylistOps.namesByRecent(tracks)
         listOf(PlaylistRow(null, "All songs", tracks.size, tracks.firstOrNull()?.id)) + names.map { n ->
             val songs = tracks.filter { n in it.playlists }
             PlaylistRow(n, n, songs.size, songs.firstOrNull()?.id)

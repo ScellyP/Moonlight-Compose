@@ -67,6 +67,7 @@ private fun fold(s: String): String =
     Normalizer.normalize(s, Normalizer.Form.NFKD).replace(Regex("\\p{M}+"), "").lowercase()
 
 /** The song list ("All songs", or a playlist once Home can pick one): header, find box, rows. */
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
 fun SongsScreen(onBack: () -> Unit, vm: PlayerViewModel = activityViewModel()) {
     val tint = LocalTint.current
@@ -218,6 +219,7 @@ fun SongsScreen(onBack: () -> Unit, vm: PlayerViewModel = activityViewModel()) {
                             onQueue = if (picked.isEmpty()) ({ queueToast(context, track) }) else null,
                             onLongClick = { picked = picked + track.id },
                             selected = if (picked.isNotEmpty()) track.id in picked else null,
+                            modifier = Modifier.animateItemPlacement(),
                         )
                     }
                 }
@@ -246,7 +248,7 @@ fun SongsScreen(onBack: () -> Unit, vm: PlayerViewModel = activityViewModel()) {
         com.scell.moonlight.ui.components.PlaylistPickSheet(
             title = if (picked.size == 1) "Add 1 song to a playlist" else "Add ${picked.size} songs to a playlist",
             removeFrom = listName?.takeIf { !PlayerViewModel.isVirtual(it) },
-            names = remember(allTracks) { allTracks.flatMap { it.playlists }.distinctBy { it.lowercase() }.sortedBy { it.lowercase() } },
+            names = com.scell.moonlight.player.PlaylistOps.namesByRecent(allTracks),
             onPick = { name, moving ->
                 pickSheet = null
                 val from = listName

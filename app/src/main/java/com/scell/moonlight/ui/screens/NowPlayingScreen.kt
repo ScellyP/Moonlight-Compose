@@ -1,5 +1,8 @@
 package com.scell.moonlight.ui.screens
 
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.animation.AnimatedVisibility
 import android.graphics.BitmapFactory
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
@@ -149,7 +152,11 @@ fun NowPlayingScreen(onBack: () -> Unit) {
                     val likedIds by SongMemory.liked.collectAsState()
                     val liked = track.id in likedIds
                     // Only a liked song shows the green check (tap to remove); there is no plus.
-                    if (liked) Box(
+                    AnimatedVisibility(
+                        visible = liked,
+                        enter = androidx.compose.animation.scaleIn(androidx.compose.animation.core.spring(dampingRatio = 0.45f, stiffness = 400f)) + androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(120)),
+                        exit = androidx.compose.animation.scaleOut(androidx.compose.animation.core.tween(140)) + androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(140)),
+                    ) { Box(
                         contentAlignment = Alignment.Center,
                         modifier = Modifier.size(40.dp).clip(CircleShape)
                             .background(if (liked) tint.accent else Color.Transparent)
@@ -157,7 +164,7 @@ fun NowPlayingScreen(onBack: () -> Unit) {
                             .clickable(role = Role.Button) { SongMemory.toggleLike(track) },
                     ) {
                         Icon(if (liked) MoonIcons.Check else MoonIcons.Plus, if (liked) "Remove from Liked" else "Like", tint = if (liked) tint.bg else tint.text, modifier = Modifier.size(22.dp))
-                    }
+                    } }
                 }
             }
 
@@ -190,26 +197,34 @@ fun NowPlayingScreen(onBack: () -> Unit) {
                 if (state.shuffle) tint.accent else tint.text,
             ) { PlayerController.toggleShuffle() }
             TransportButton(MoonIcons.PrevSolid, "Previous track", 32.dp, tint.text, Modifier.alpha(idle)) { PlayerController.previous() }
+            val playSrc = remember { MutableInteractionSource() }
+            val playPressed by playSrc.collectIsPressedAsState()
+            val playScale by androidx.compose.animation.core.animateFloatAsState(
+                if (playPressed) 0.9f else 1f, androidx.compose.animation.core.spring(dampingRatio = 0.5f, stiffness = 500f), label = "play-press",
+            )
             Box(
                 contentAlignment = Alignment.Center,
                 modifier = Modifier
                     .size(66.dp)
+                    .graphicsLayer { scaleX = playScale; scaleY = playScale }
                     .clip(CircleShape)
                     .background(tint.text)
                     .alpha(idle)
                     .clickable(
-                        interactionSource = remember { MutableInteractionSource() },
+                        interactionSource = playSrc,
                         indication = null,
                         role = Role.Button,
                         onClick = { PlayerController.togglePlay() },
                     ),
             ) {
-                Icon(
-                    if (state.isPlaying) MoonIcons.PauseSolid else MoonIcons.PlaySolid,
-                    contentDescription = if (state.isPlaying) "Pause" else "Play",
-                    tint = tint.bg,
-                    modifier = Modifier.size(32.dp),
-                )
+                androidx.compose.animation.Crossfade(state.isPlaying, animationSpec = androidx.compose.animation.core.tween(160), label = "play-pause") { playing ->
+                    Icon(
+                        if (playing) MoonIcons.PauseSolid else MoonIcons.PlaySolid,
+                        contentDescription = if (playing) "Pause" else "Play",
+                        tint = tint.bg,
+                        modifier = Modifier.size(32.dp),
+                    )
+                }
             }
             TransportButton(MoonIcons.NextSolid, "Next track", 32.dp, tint.text, Modifier.alpha(if (state.nextReady) idle else 0.3f)) { PlayerController.next() }
             TransportButton(

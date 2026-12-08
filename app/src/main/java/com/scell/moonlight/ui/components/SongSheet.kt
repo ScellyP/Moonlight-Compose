@@ -176,7 +176,7 @@ fun SongSheet(
                 Page.ADD_TO, Page.MOVE_TO -> {
                     val moving = page == Page.MOVE_TO
                     PlaylistPicker(
-                        names = remember(allTracks) { allTracks.flatMap { it.playlists }.distinctBy { it.lowercase() }.sortedBy { it.lowercase() } },
+                        names = com.scell.moonlight.player.PlaylistOps.namesByRecent(allTracks),
                         member = track.playlists,
                         title = if (moving) "Move to playlist" else "Add to playlist",
                         onBack = { page = Page.MENU },

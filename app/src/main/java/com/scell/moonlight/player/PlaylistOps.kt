@@ -33,6 +33,25 @@ object PlaylistOps {
     fun meta(name: String): Meta? = metas[key(name)]
     fun canRenameOrDelete(name: String) = meta(name)?.source == "user"
 
+    /**
+     * The playlist names found on [tracks], the ones listened to most recently first (the newest play of any of their
+     * songs counts); playlists never played follow in alphabetical order.
+     */
+    fun namesByRecent(tracks: List<Track>): List<String> {
+        val shown = LinkedHashMap<String, String>()
+        val latest = HashMap<String, Long>()
+        for (t in tracks) {
+            val at = SongMemory.lastPlayedAt(t.id)
+            for (p in t.playlists) {
+                if (p.isBlank()) continue
+                val k = p.lowercase()
+                shown.putIfAbsent(k, p)
+                if (at > (latest[k] ?: 0L)) latest[k] = at
+            }
+        }
+        return shown.keys.sortedWith(compareByDescending<String> { latest[it] ?: 0L }.thenBy { it }).map { shown.getValue(it) }
+    }
+
     /** [tracks] in the order the playlist file lists them; songs it does not list keep their place at the end. */
     fun inOrder(name: String, tracks: List<Track>): List<Track> {
         val refs = metas[key(name)]?.refs ?: return tracks

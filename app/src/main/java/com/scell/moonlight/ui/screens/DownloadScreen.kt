@@ -108,7 +108,9 @@ fun DownloadScreen(vm: PlayerViewModel = activityViewModel()) {
             SongLibrary(File("/storage/emulated/0/Novel/Audio"), File("/storage/emulated/0/Moonlight/Songs"), File("/storage/emulated/0/Moonlight/playlists"))
                 .readAll().map { it.optString("name") }
         } catch (e: Exception) { emptyList() }
-        (tracks.flatMap { it.playlists } + onDisk).filter { it.isNotBlank() }.distinctBy { it.lowercase() }.sortedBy { it.lowercase() }
+        val recent = com.scell.moonlight.player.PlaylistOps.namesByRecent(tracks)
+        val known = recent.map { it.lowercase() }.toSet()
+        recent + onDisk.filter { it.isNotBlank() && it.lowercase() !in known }.distinctBy { it.lowercase() }.sortedBy { it.lowercase() }
     }
     val step = DownloadWizard.step
     val showCancel = step != Step.PASTE && step != Step.DONE

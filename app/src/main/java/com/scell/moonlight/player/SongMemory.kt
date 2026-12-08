@@ -73,6 +73,9 @@ object SongMemory {
     }
 
     /** A song started playing: newest first, one entry per song, at most 100. */
+    /** When the song was last played (milliseconds), 0 when never or unknown. */
+    fun lastPlayedAt(id: String): Long = playedAt[id] ?: 0L
+
     fun recordPlayed(track: Track) {
         if (YtStream.isOnline(track.id)) return
         load()

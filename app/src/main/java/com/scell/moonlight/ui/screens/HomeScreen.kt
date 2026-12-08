@@ -94,8 +94,8 @@ fun HomeScreen(onOpenList: (String?) -> Unit, onOpenSettings: () -> Unit, onOpen
     val recentSongs = remember(recentIds, byId) { recentIds.mapNotNull { byId[it] } }
 
     val coverVersion = PlaylistCoverStore.version
-    val lists = remember(tracks, coverVersion) {
-        val names = tracks.flatMap { it.playlists }.distinct().sortedBy { it.lowercase() }
+    val lists = remember(tracks, coverVersion, recentIds) {
+        val names = com.scell.moonlight.player.PlaylistOps.namesByRecent(tracks)
         names.map { n ->
             val songs = tracks.filter { n in it.playlists }
             HomeList(n, n, songs.size, if (PlaylistCoverStore.has(n)) PlaylistCoverStore.coverId(n) else songs.firstOrNull()?.id)
