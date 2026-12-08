@@ -97,7 +97,9 @@ fun MiniPlayer(state: PlayerState, onOpen: () -> Unit, modifier: Modifier = Modi
                     onClick = { PlayerController.togglePlay() },
                 ),
             ) {
-                Icon(
+                if (state.loading) androidx.compose.material3.CircularProgressIndicator(
+                    modifier = Modifier.size(22.dp), strokeWidth = 2.dp, color = textColor,
+                ) else Icon(
                     imageVector = if (state.isPlaying) MoonIcons.PauseSolid else MoonIcons.PlaySolid,
                     contentDescription = if (state.isPlaying) "Pause" else "Play",
                     tint = textColor,

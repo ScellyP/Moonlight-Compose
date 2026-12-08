@@ -281,18 +281,22 @@ object PlayerController {
         enter(track)
         // A stream needs a moment to be found: stop the old song now, so the screen and the sound agree meanwhile.
         // The old item is dropped as well: otherwise Play (also the one on the notification) would resume the previous song.
-        val waiting = YtStream.isOnline(track.id) && !YtStream.hasLink(track.id)
+        // Also when the link is already known: the cover is still fetched from the network, and the old song must not play on meanwhile.
+        val waiting = YtStream.isOnline(track.id)
         if (waiting) { PlaybackService.crossfade?.cancel(); c.pause(); c.clearMediaItems() }
         loadingStream = waiting
+        state.loading = waiting
 
         val myToken = ++loadToken
         worker.execute {
             val link = if (YtStream.isOnline(track.id)) appContext?.let { YtStream.resolve(it, track.id) } else null
-            val art = ArtworkLoader.load(track.id)
+            // A cover that is slow to arrive must not hold the song back: the song starts without it (and the cover is kept for next time).
+            val art = if (waiting) artWithin(track.id, 1500) else ArtworkLoader.load(track.id)
             val gain = computeGain(track.id)
             handler.post {
                 if (myToken != loadToken) return@post       // a newer song was picked meanwhile
                 loadingStream = false
+                state.loading = false
                 if (YtStream.isOnline(track.id) && link == null) {
                     appContext?.let { android.widget.Toast.makeText(it, "Could not stream \"${track.title}\"", android.widget.Toast.LENGTH_SHORT).show() }
                     c.pause()
@@ -313,6 +317,12 @@ object PlayerController {
     }
 
     private val prefetcher = Executors.newSingleThreadExecutor()
+    private val artFetcher = Executors.newCachedThreadPool()
+
+    /** The cover of [id], or null when it takes longer than [ms] (the fetch carries on and fills the cache). */
+    private fun artWithin(id: String, ms: Long): ByteArray? = try {
+        artFetcher.submit<ByteArray?> { ArtworkLoader.load(id) }.get(ms, java.util.concurrent.TimeUnit.MILLISECONDS)
+    } catch (e: Exception) { null }
 
     /** Gets the links of the next few streamed songs ready in the background, so Next starts them without a wait. */
     private fun prefetchAhead() {
@@ -599,9 +609,12 @@ object PlayerController {
         handler.post(ticker)
     }
 
+    private var errorStreak = 0
+
     private val listener = object : Player.Listener {
         override fun onIsPlayingChanged(isPlaying: Boolean) {
             state.isPlaying = isPlaying
+            if (isPlaying) errorStreak = 0
             if (isPlaying) startTicker() else { handler.removeCallbacks(ticker); saveResume() }
         }
 
@@ -616,7 +629,9 @@ object PlayerController {
             state.currentTrack?.id?.let { cur ->
                 if (YtStream.isOnline(cur) && YtStream.invalidate(cur)) { load(cur); return }
             }
-            // A file that cannot be played is skipped, as in the WebView player.
+            // A file that cannot be played is skipped, as in the WebView player. When every song in a row fails (files
+            // gone, no network) with repeat on, stop instead of cycling through the queue for ever.
+            if (++errorStreak > maxOf(queue.order.size, 1)) { errorStreak = 0; return }
             val id = queue.advance(ignoreRepeatOne = true) ?: return
             load(id)
         }

@@ -22,6 +22,8 @@ class PlayerState {
     /** The play order, as song ids. Replaced (never edited) on every change. */
     var queueIds by mutableStateOf<List<String>>(emptyList())
     var connected by mutableStateOf(false)
+    /** A streamed song was chosen and is being looked up; it starts by itself. */
+    var loading by mutableStateOf(false)
     /** A-B repeat: the loop start and end in ms (null = not set). Cleared when the song changes. */
     /** False while the next song is a stream whose link is still being fetched (Next waits). */
     var nextReady by mutableStateOf(true)

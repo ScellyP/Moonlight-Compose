@@ -217,7 +217,9 @@ fun NowPlayingScreen(onBack: () -> Unit) {
                         onClick = { PlayerController.togglePlay() },
                     ),
             ) {
-                androidx.compose.animation.Crossfade(state.isPlaying, animationSpec = androidx.compose.animation.core.tween(160), label = "play-pause") { playing ->
+                if (state.loading) androidx.compose.material3.CircularProgressIndicator(
+                    modifier = Modifier.size(30.dp), strokeWidth = 2.5.dp, color = tint.bg,
+                ) else androidx.compose.animation.Crossfade(state.isPlaying, animationSpec = androidx.compose.animation.core.tween(160), label = "play-pause") { playing ->
                     Icon(
                         if (playing) MoonIcons.PauseSolid else MoonIcons.PlaySolid,
                         contentDescription = if (playing) "Pause" else "Play",

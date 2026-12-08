@@ -78,12 +78,13 @@ class UpdateJobService : JobService() {
             val prefs = context.getSharedPreferences("app_update", Context.MODE_PRIVATE)
             if (prefs.getInt("notifiedBuild", 0) >= best) return          // said once already
             if (!AppUpdate.autoEnabled(context)) return
-            notify(context, best)
+            if (!notify(context, best)) return                              // notifications are off: ask again next time
             prefs.edit().putInt("notifiedBuild", best).apply()
         }
 
-        private fun notify(context: Context, build: Int) {
+        private fun notify(context: Context, build: Int): Boolean {
             val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+            if (!nm.areNotificationsEnabled()) return false
             if (Build.VERSION.SDK_INT >= 26) nm.createNotificationChannel(NotificationChannel(CHANNEL, "App updates", NotificationManager.IMPORTANCE_LOW))
             val open = PendingIntent.getActivity(
                 context, 0, Intent(context, ComposeActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP),
@@ -94,7 +95,7 @@ class UpdateJobService : JobService() {
                 .setContentTitle("A new Moonlight is ready")
                 .setContentText("Build $build. Tap to open the app and update.")
                 .setContentIntent(open).setAutoCancel(true).build()
-            try { nm.notify(JOB_ID, n) } catch (_: SecurityException) { /* notifications not allowed */ }
+            return try { nm.notify(JOB_ID, n); true } catch (_: SecurityException) { false }
         }
     }
 }
