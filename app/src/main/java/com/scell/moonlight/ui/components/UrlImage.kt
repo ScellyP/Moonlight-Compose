@@ -4,10 +4,13 @@ import android.graphics.BitmapFactory
 import android.util.LruCache
 import androidx.compose.foundation.Image
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.produceState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import kotlinx.coroutines.Dispatchers
@@ -41,5 +44,7 @@ fun UrlImage(url: String?, modifier: Modifier = Modifier, fallback: @Composable 
         }
     }
     val b = bitmap
-    if (b != null) Image(b, null, modifier, contentScale = ContentScale.Crop) else fallback()
+    val fade = remember(url) { androidx.compose.animation.core.Animatable(if (url != null && cache.get(url) != null) 1f else 0f) }
+    LaunchedEffect(b) { if (b != null) fade.animateTo(1f, androidx.compose.animation.core.tween(220)) }
+    if (b != null) Image(b, null, modifier.graphicsLayer { alpha = fade.value }, contentScale = ContentScale.Crop) else fallback()
 }

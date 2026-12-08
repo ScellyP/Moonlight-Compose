@@ -54,6 +54,8 @@ class PlayQueue(private val random: Random = Random()) {
         if (enabled) {
             shuffleInto(original, currentId)
         } else {
+            // The playing song may not be part of the list (it was started from elsewhere): it then leads the queue.
+            if (currentId != null && currentId !in original) original = listOf(currentId) + original
             order = original
             index = when {
                 order.isEmpty() -> -1

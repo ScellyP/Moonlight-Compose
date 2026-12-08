@@ -8,12 +8,15 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.produceState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.asImageBitmap
@@ -54,13 +57,16 @@ fun TrackCover(
             }
         }
     }
+    // A cover that was already decoded shows at once; one that arrives later fades in.
+    val fade = remember(key) { androidx.compose.animation.core.Animatable(if (key != null && CoverBitmaps.get(key) != null) 1f else 0f) }
+    LaunchedEffect(art) { if (art != null) fade.animateTo(1f, androidx.compose.animation.core.tween(220)) }
     Box(
         contentAlignment = Alignment.Center,
         modifier = modifier.clip(shape).background(tint.text.copy(alpha = 0.12f)),
     ) {
         val bitmap = art
         if (bitmap != null) {
-            Image(bitmap, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+            Image(bitmap, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize().graphicsLayer { alpha = fade.value })
         } else {
             Icon(MoonIcons.MoonMusic, contentDescription = null, tint = tint.muted, modifier = Modifier.size(iconSize))
         }

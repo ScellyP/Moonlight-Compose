@@ -6,6 +6,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import com.scell.moonlight.ui.components.bounceClick
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -200,12 +201,12 @@ private fun FullScreenDialog(title: String, action: String, actionEnabled: Boole
     Dialog(onDismissRequest = onCancel, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
         Column(Modifier.fillMaxSize().background(tint.bg).statusBarsPadding().navigationBarsPadding()) {
             Row(Modifier.fillMaxWidth().height(56.dp).padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.size(48.dp).clickable(role = Role.Button, onClick = onCancel), contentAlignment = Alignment.Center) { Icon(MoonIcons.Close, "Cancel", tint = tint.text, modifier = Modifier.size(24.dp)) }
+                Box(Modifier.size(48.dp).bounceClick(role = Role.Button, onClick = onCancel), contentAlignment = Alignment.Center) { Icon(MoonIcons.Close, "Cancel", tint = tint.text, modifier = Modifier.size(24.dp)) }
                 Text(title, color = tint.text, fontSize = 20.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f).padding(start = 8.dp))
                 Text(
                     action, color = tint.bg, fontSize = 15.sp, fontWeight = FontWeight.Bold,
                     modifier = Modifier.padding(end = 12.dp).clip(CircleShape).background(if (actionEnabled) tint.text else tint.muted)
-                        .clickable(enabled = actionEnabled, role = Role.Button, onClick = onAction).padding(horizontal = 18.dp, vertical = 9.dp),
+                        .bounceClick(enabled = actionEnabled, role = Role.Button, onClick = onAction).padding(horizontal = 18.dp, vertical = 9.dp),
                 )
             }
             content()

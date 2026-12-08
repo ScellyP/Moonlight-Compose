@@ -62,6 +62,7 @@ import com.scell.moonlight.player.PlayerController
 import com.scell.moonlight.player.SongMemory
 import com.scell.moonlight.player.Repeat
 import com.scell.moonlight.ui.components.SeekBar
+import com.scell.moonlight.ui.components.bounceClick
 import com.scell.moonlight.ui.icons.MoonIcons
 import com.scell.moonlight.ui.theme.LocalTint
 import kotlinx.coroutines.Dispatchers
@@ -304,10 +305,16 @@ private fun CoverPager(modifier: Modifier = Modifier) {
         val context = androidx.compose.ui.platform.LocalContext.current
         // An episode's picture is a 16:9 video thumbnail: it gets a wide frame of its own instead of being cropped square.
         val wide = id != null && com.scell.moonlight.player.PodcastHub.isEpisode(id)
+        // The cover eases down a little while the music is paused, and back up when it plays.
+        val coverScale by androidx.compose.animation.core.animateFloatAsState(
+            if (state.isPlaying) 1f else 0.9f,
+            androidx.compose.animation.core.spring(dampingRatio = 0.7f, stiffness = 260f), label = "cover-scale",
+        )
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
         Box(
             contentAlignment = Alignment.Center,
             modifier = (if (wide) Modifier.fillMaxWidth().aspectRatio(16f / 9f) else Modifier.fillMaxSize())
+                .graphicsLayer { scaleX = coverScale; scaleY = coverScale }
                 .androidxPointerDoubleTap { openOnYouTube(context) }
                 .shadow(14.dp, RoundedCornerShape(12.dp))
                 .clip(RoundedCornerShape(12.dp))
@@ -319,8 +326,9 @@ private fun CoverPager(modifier: Modifier = Modifier) {
                 }
             }
             val bitmap = art
+            val artAlpha by androidx.compose.animation.core.animateFloatAsState(if (bitmap != null) 1f else 0f, androidx.compose.animation.core.tween(260), label = "art-fade")
             if (bitmap != null) {
-                Image(bitmap, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+                Image(bitmap, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize().graphicsLayer { alpha = artAlpha })
             } else {
                 Icon(MoonIcons.MoonMusic, contentDescription = null, tint = tint.muted, modifier = Modifier.size(72.dp))
             }
@@ -333,7 +341,7 @@ private fun CoverPager(modifier: Modifier = Modifier) {
 private fun IconTap(icon: ImageVector, description: String, color: Color, onClick: () -> Unit) {
     Box(
         contentAlignment = Alignment.Center,
-        modifier = Modifier.size(48.dp).clip(CircleShape).clickable(role = Role.Button, onClick = onClick),
+        modifier = Modifier.size(48.dp).clip(CircleShape).bounceClick(onClick = onClick),
     ) {
         Icon(icon, contentDescription = description, tint = color, modifier = Modifier.size(24.dp))
     }
@@ -348,16 +356,13 @@ private fun TransportButton(
     modifier: Modifier = Modifier,
     onClick: () -> Unit,
 ) {
+    // Shuffle and repeat change colour smoothly when switched.
+    val shownColor by androidx.compose.animation.animateColorAsState(color, androidx.compose.animation.core.tween(220), label = "transport-tint")
     Box(
         contentAlignment = Alignment.Center,
-        modifier = modifier.size(48.dp).clickable(
-            interactionSource = remember { MutableInteractionSource() },
-            indication = null,
-            role = Role.Button,
-            onClick = onClick,
-        ),
+        modifier = modifier.size(48.dp).bounceClick(onClick = onClick),
     ) {
-        Icon(icon, contentDescription = description, tint = color, modifier = Modifier.size(iconSize))
+        Icon(icon, contentDescription = description, tint = shownColor, modifier = Modifier.size(iconSize))
     }
 }
 

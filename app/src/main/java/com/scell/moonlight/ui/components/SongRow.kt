@@ -1,6 +1,11 @@
 package com.scell.moonlight.ui.components
 
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -75,6 +80,13 @@ fun SongRow(
     val maxPull = with(density) { 140.dp.toPx() }
     val lowest = if (onRemove != null) -maxPull else 0f
     val highest = if (onQueue != null) maxPull else 0f
+    // The row darkens a touch under the finger.
+    val pressSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
+    val pressed by pressSource.collectIsPressedAsState()
+    val rowBg by animateColorAsState(
+        if (pressed) lerp(tint.bg, tint.text, 0.08f) else tint.bg,
+        androidx.compose.animation.core.tween(if (pressed) 60 else 220), label = "row-press",
+    )
 
     Box(modifier.fillMaxWidth()) {
         // The strip that is uncovered as the row slides right.
@@ -112,7 +124,7 @@ fun SongRow(
             Modifier
                 .offset { IntOffset(offset.value.roundToInt(), 0) }
                 .fillMaxWidth()
-                .background(tint.bg)
+                .background(rowBg)
                 .pointerInput(Unit) {
                     detectHorizontalDragGestures(
                         onDragEnd = {
@@ -129,14 +141,19 @@ fun SongRow(
                         },
                     )
                 }
-                .combinedClickable(role = Role.Button, onClick = onClick, onLongClick = onLongClick)
+                .combinedClickable(interactionSource = pressSource, indication = null, role = Role.Button, onClick = onClick, onLongClick = onLongClick)
                 .heightIn(min = 58.dp)
                 .padding(start = 20.dp, end = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             if (selected != null) {
+                val checkBg by animateColorAsState(if (selected) tint.accent else tint.text.copy(alpha = 0.18f), androidx.compose.animation.core.tween(160), label = "check-bg")
+                val checkScale by androidx.compose.animation.core.animateFloatAsState(
+                    if (selected) 1f else 0.88f, spring(dampingRatio = 0.45f, stiffness = 500f), label = "check-scale",
+                )
                 Box(
-                    Modifier.padding(end = 12.dp).size(22.dp).background(if (selected) tint.accent else tint.text.copy(alpha = 0.18f), androidx.compose.foundation.shape.CircleShape),
+                    Modifier.padding(end = 12.dp).size(22.dp).graphicsLayer { scaleX = checkScale; scaleY = checkScale }
+                        .background(checkBg, androidx.compose.foundation.shape.CircleShape),
                     contentAlignment = Alignment.Center,
                 ) { if (selected) Text("✓", color = tint.accentInk, fontSize = 13.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold) }
             }
@@ -144,6 +161,7 @@ fun SongRow(
                 TrackCover(track.id, Modifier.padding(vertical = 6.dp).size(48.dp), 22.dp, RoundedCornerShape(4.dp))
                 Spacer(Modifier.width(12.dp))
             }
+            val titleColor by animateColorAsState(if (isCurrent) tint.accent else tint.text, androidx.compose.animation.core.tween(240), label = "title-tint")
             Column(Modifier.weight(1f).padding(vertical = 9.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     if (isCurrent) {
@@ -152,7 +170,7 @@ fun SongRow(
                     }
                     Text(
                         highlighted(track.title, tokens, tint.accent),
-                        color = if (isCurrent) tint.accent else tint.text,
+                        color = titleColor,
                         fontSize = 16.sp,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
@@ -167,7 +185,7 @@ fun SongRow(
             }
             if (onMore != null) Box(
                 contentAlignment = Alignment.Center,
-                modifier = Modifier.size(44.dp).clickable(role = Role.Button, onClick = onMore),
+                modifier = Modifier.size(44.dp).bounceClick(scaleTo = 0.8f, onClick = onMore),
             ) {
                 Icon(MoonIcons.More, contentDescription = "More options", tint = tint.muted, modifier = Modifier.size(24.dp))
             } else Spacer(Modifier.width(12.dp))
@@ -175,15 +193,35 @@ fun SongRow(
     }
 }
 
+@Composable
+private fun eqBar(t: androidx.compose.animation.core.InfiniteTransition, ms: Int, offset: Int) = t.animateFloat(
+    initialValue = 0.3f, targetValue = 1f,
+    animationSpec = androidx.compose.animation.core.infiniteRepeatable(
+        androidx.compose.animation.core.tween(ms, easing = androidx.compose.animation.core.FastOutSlowInEasing),
+        androidx.compose.animation.core.RepeatMode.Reverse,
+        androidx.compose.animation.core.StartOffset(offset),
+    ),
+    label = "eq-bar",
+)
+
 /** The three little bars before the playing song's title. */
 @Composable
 private fun PlayingBars(color: androidx.compose.ui.graphics.Color) {
+    // The bars dance while the music plays and hold still when it is paused.
+    val playing = com.scell.moonlight.player.PlayerController.state.isPlaying
+    val t = androidx.compose.animation.core.rememberInfiniteTransition(label = "eq")
+    val a = eqBar(t, 430, 0)
+    val b = eqBar(t, 560, 140)
+    val c = eqBar(t, 490, 280)
     Canvas(Modifier.size(width = 14.dp, height = 12.dp)) {
         val u = size.width / 14f
         val r = CornerRadius(u)
-        drawRoundRect(color, Offset(0f, 5 * u), Size(3 * u, 7 * u), r)
-        drawRoundRect(color, Offset(5.5f * u, 0f), Size(3 * u, 12 * u), r)
-        drawRoundRect(color, Offset(11 * u, 3 * u), Size(3 * u, 9 * u), r)
+        val ha = if (playing) a.value else 0.58f
+        val hb = if (playing) b.value else 1f
+        val hc = if (playing) c.value else 0.75f
+        drawRoundRect(color, Offset(0f, 12 * u * (1 - ha)), Size(3 * u, 12 * u * ha), r)
+        drawRoundRect(color, Offset(5.5f * u, 12 * u * (1 - hb)), Size(3 * u, 12 * u * hb), r)
+        drawRoundRect(color, Offset(11 * u, 12 * u * (1 - hc)), Size(3 * u, 12 * u * hc), r)
     }
 }
 

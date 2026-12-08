@@ -3,6 +3,7 @@ package com.scell.moonlight.ui.screens
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import com.scell.moonlight.ui.components.bounceClick
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -117,7 +118,7 @@ fun HomeScreen(onOpenList: (String?) -> Unit, onOpenSettings: () -> Unit, onOpen
                     color = tint.text, fontSize = 25.sp, fontWeight = FontWeight.Bold,
                     maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f),
                 )
-                Box(Modifier.size(48.dp).clickable(role = Role.Button, onClick = onOpenSettings), contentAlignment = Alignment.Center) {
+                Box(Modifier.size(48.dp).bounceClick(role = Role.Button, onClick = onOpenSettings), contentAlignment = Alignment.Center) {
                     Icon(MoonIcons.Settings, "Settings", tint = tint.text, modifier = Modifier.size(24.dp))
                 }
             }
@@ -131,7 +132,7 @@ fun HomeScreen(onOpenList: (String?) -> Unit, onOpenSettings: () -> Unit, onOpen
                     Row(
                         Modifier
                             .border(1.dp, tint.text.copy(alpha = 0.35f), CircleShape)
-                            .clickable(enabled = !scanning, role = Role.Button) { vm.refresh() }
+                            .bounceClick(enabled = !scanning, role = Role.Button) { vm.refresh() }
                             .padding(horizontal = 14.dp, vertical = 9.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
@@ -199,7 +200,7 @@ fun HomeScreen(onOpenList: (String?) -> Unit, onOpenSettings: () -> Unit, onOpen
             item(key = "ytm-$si") {
                 LazyRow(contentPadding = PaddingValues(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     itemsIndexed(shelf.tracks, key = { i, t -> "$i-" + t.videoId }) { i, t ->
-                        Column(Modifier.width(138.dp).clickable(role = Role.Button) { YtStream.play(shelf.tracks, i) }) {
+                        Column(Modifier.width(138.dp).bounceClick(role = Role.Button, scaleTo = 0.95f) { YtStream.play(shelf.tracks, i) }) {
                             Box(Modifier.size(138.dp).clip(RoundedCornerShape(6.dp)).background(tint.text.copy(alpha = 0.12f)), contentAlignment = Alignment.Center) {
                                 UrlImage(t.coverUrl, Modifier.fillMaxSize()) {
                                     Icon(MoonIcons.MoonMusic, null, tint = tint.muted, modifier = Modifier.size(52.dp))
@@ -239,7 +240,7 @@ private fun Tile(list: HomeList, modifier: Modifier, onClick: () -> Unit) {
     val tint = LocalTint.current
     Row(
         modifier.height(56.dp).background(tint.text.copy(alpha = 0.09f), RoundedCornerShape(6.dp))
-            .clip(RoundedCornerShape(6.dp)).clickable(role = Role.Button, onClick = onClick),
+            .clip(RoundedCornerShape(6.dp)).bounceClick(role = Role.Button, onClick = onClick),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         TrackCover(list.coverId ?: "", Modifier.size(56.dp), 26.dp, RoundedCornerShape(0.dp))
@@ -253,7 +254,7 @@ private fun Tile(list: HomeList, modifier: Modifier, onClick: () -> Unit) {
 @Composable
 private fun Card(list: HomeList, caption: String, onClick: () -> Unit) {
     val tint = LocalTint.current
-    Column(Modifier.width(138.dp).clickable(role = Role.Button, onClick = onClick)) {
+    Column(Modifier.width(138.dp).bounceClick(role = Role.Button, scaleTo = 0.95f, onClick = onClick)) {
         TrackCover(list.coverId ?: "", Modifier.size(138.dp), 52.dp, RoundedCornerShape(6.dp))
         Spacer(Modifier.height(8.dp))
         Text(list.title, color = tint.text, fontSize = 14.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)

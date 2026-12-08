@@ -58,6 +58,11 @@ fun SeekBar(
     }
 
     val shown = dragFraction ?: heldFraction ?: playerFraction
+    // The thumb and track swell while a finger is on the bar.
+    val grow by androidx.compose.animation.core.animateFloatAsState(
+        if (dragFraction != null) 1f else 0f,
+        androidx.compose.animation.core.spring(dampingRatio = 0.6f, stiffness = 500f), label = "seek-grow",
+    )
 
     fun commit(fraction: Float) {
         val f = fraction.coerceIn(0f, 1f)
@@ -99,7 +104,7 @@ fun SeekBar(
                 )
             },
     ) {
-        val trackH = 4.dp.toPx()
+        val trackH = 4.dp.toPx() + 2.dp.toPx() * grow
         val thumbR = 6.dp.toPx()
         val cy = size.height / 2
         val left = thumbR
@@ -107,6 +112,6 @@ fun SeekBar(
         val radius = CornerRadius(trackH / 2)
         drawRoundRect(color.copy(alpha = 0.30f), Offset(left, cy - trackH / 2), Size(width, trackH), radius)
         drawRoundRect(color, Offset(left, cy - trackH / 2), Size(width * shown, trackH), radius)
-        if (enabled) drawCircle(color, thumbR, Offset(left + width * shown, cy))
+        if (enabled) drawCircle(color, thumbR + 3.dp.toPx() * grow, Offset(left + width * shown, cy))
     }
 }

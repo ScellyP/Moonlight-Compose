@@ -91,20 +91,18 @@ fun MiniPlayer(state: PlayerState, onOpen: () -> Unit, modifier: Modifier = Modi
             // 44 dp touch target, 26 dp icon, no ripple (same as the page's button).
             Box(
                 contentAlignment = Alignment.Center,
-                modifier = Modifier.size(44.dp).clickable(
-                    interactionSource = remember { MutableInteractionSource() },
-                    indication = null,
-                    onClick = { PlayerController.togglePlay() },
-                ),
+                modifier = Modifier.size(44.dp).bounceClick(scaleTo = 0.82f) { PlayerController.togglePlay() },
             ) {
                 if (state.loading) androidx.compose.material3.CircularProgressIndicator(
                     modifier = Modifier.size(22.dp), strokeWidth = 2.dp, color = textColor,
-                ) else Icon(
-                    imageVector = if (state.isPlaying) MoonIcons.PauseSolid else MoonIcons.PlaySolid,
-                    contentDescription = if (state.isPlaying) "Pause" else "Play",
-                    tint = textColor,
-                    modifier = Modifier.size(26.dp),
-                )
+                ) else androidx.compose.animation.Crossfade(state.isPlaying, animationSpec = androidx.compose.animation.core.tween(140), label = "mini-play") { playing ->
+                    Icon(
+                        imageVector = if (playing) MoonIcons.PauseSolid else MoonIcons.PlaySolid,
+                        contentDescription = if (playing) "Pause" else "Play",
+                        tint = textColor,
+                        modifier = Modifier.size(26.dp),
+                    )
+                }
             }
         }
 

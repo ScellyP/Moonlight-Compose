@@ -2,6 +2,7 @@ package com.scell.moonlight.ui.screens
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import com.scell.moonlight.ui.components.bounceClick
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -46,7 +47,7 @@ private fun ActionPill(label: String, primary: Boolean, enabled: Boolean = true,
         color = if (primary) tint.accentInk else tint.text,
         modifier = Modifier.clip(CircleShape)
             .background(if (primary) tint.accent else tint.text.copy(alpha = 0.12f))
-            .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
+            .bounceClick(enabled = enabled, role = Role.Button, onClick = onClick)
             .padding(horizontal = 20.dp, vertical = 11.dp),
     )
 }
@@ -180,7 +181,7 @@ fun LazyListScope.ytmArtist(
     val album = b.album
     item(key = "ytm-head") {
         Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(44.dp).clip(CircleShape).clickable(role = Role.Button, onClick = onBack), contentAlignment = Alignment.Center) {
+            Box(Modifier.size(44.dp).clip(CircleShape).bounceClick(role = Role.Button, onClick = onBack), contentAlignment = Alignment.Center) {
                 Icon(MoonIcons.ChevLeft, "Back", tint = tint.text, modifier = Modifier.size(24.dp))
             }
             Column(Modifier.padding(start = 6.dp)) {
@@ -201,7 +202,7 @@ fun LazyListScope.ytmArtist(
                         sec.title, fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
                         color = if (on) tint.accentInk else tint.text,
                         modifier = Modifier.clip(CircleShape).background(if (on) tint.accent else tint.text.copy(alpha = 0.12f))
-                            .clickable(role = Role.Tab) { b.openSection(sec) }.padding(horizontal = 14.dp, vertical = 7.dp),
+                            .bounceClick(role = Role.Tab, scaleTo = 0.94f) { b.openSection(sec) }.padding(horizontal = 14.dp, vertical = 7.dp),
                     )
                 }
             }
@@ -219,7 +220,7 @@ fun LazyListScope.ytmArtist(
             itemsIndexed(b.albums.chunked(2), key = { i, pair -> "ytm-al-$i-" + pair.first().id }) { _, pair ->
                 Row(Modifier.fillMaxWidth().padding(bottom = 14.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     for (al in pair) {
-                        Column(Modifier.weight(1f).clickable(role = Role.Button) { b.openAlbum(al) }) {
+                        Column(Modifier.weight(1f).bounceClick(role = Role.Button) { b.openAlbum(al) }) {
                             Box(Modifier.fillMaxWidth().height(150.dp).clip(RoundedCornerShape(6.dp)).background(tint.text.copy(alpha = 0.12f))) {
                                 UrlImage(al.coverUrl, Modifier.fillMaxSize()) {
                                     Icon(MoonIcons.MoonMusic, null, tint = tint.muted, modifier = Modifier.align(Alignment.Center).size(48.dp))

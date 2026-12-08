@@ -28,7 +28,13 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.Brush
+import com.scell.moonlight.ui.components.bounceClick
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
@@ -74,8 +80,8 @@ fun BottomChrome(navController: NavHostController, modifier: Modifier = Modifier
                 com.scell.moonlight.ui.components.SelectionBar(selection)
             } else AnimatedVisibility(
                 visible = state.currentTrack != null && current != Routes.NowPlaying.route,
-                enter = fadeIn(tween(100)),
-                exit = fadeOut(tween(100)),
+                enter = androidx.compose.animation.slideInVertically(tween(260)) { it / 2 } + fadeIn(tween(220)),
+                exit = androidx.compose.animation.slideOutVertically(tween(200)) { it / 2 } + fadeOut(tween(160)),
             ) {
                 val dragScope = androidx.compose.runtime.rememberCoroutineScope()
                 Box(
@@ -102,22 +108,46 @@ fun BottomChrome(navController: NavHostController, modifier: Modifier = Modifier
 
 @Composable
 private fun RowScope.DockItem(tab: Routes, selected: Boolean, onClick: () -> Unit) {
-    val base = LocalTint.current.text
-    val tint = if (selected) base else base.copy(alpha = 0.6f)
+    val palette = LocalTint.current
+    val base = palette.text
+    // Selecting a tab: the colour fades up, the icon lifts with a little spring and an accent pill grows behind it.
+    val lift by androidx.compose.animation.core.animateFloatAsState(
+        if (selected) 1f else 0f,
+        androidx.compose.animation.core.spring(dampingRatio = 0.55f, stiffness = 380f), label = "dock-lift",
+    )
+    val tint by androidx.compose.animation.animateColorAsState(
+        if (selected) base else base.copy(alpha = 0.6f), tween(200), label = "dock-tint",
+    )
     Column(
         modifier = Modifier
             .weight(1f)
-            .clickable(
-                interactionSource = remember { MutableInteractionSource() },
-                indication = null,
-                role = Role.Tab,
-                onClick = onClick,
-            )
-            .padding(vertical = 8.dp),
+            .bounceClick(role = Role.Tab, scaleTo = 0.9f, onClick = onClick)
+            .padding(vertical = 5.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(4.dp),
+        verticalArrangement = Arrangement.spacedBy(3.dp),
     ) {
-        Icon(tab.icon, contentDescription = null, tint = tint, modifier = Modifier.size(24.dp))
+        Box(
+            Modifier
+                .size(width = 52.dp, height = 30.dp)
+                .drawBehind {
+                    val w = size.width * lift.coerceIn(0f, 1f)
+                    drawRoundRect(
+                        palette.accent.copy(alpha = 0.20f * lift.coerceIn(0f, 1f)),
+                        topLeft = Offset((size.width - w) / 2f, 0f),
+                        size = Size(w, size.height),
+                        cornerRadius = CornerRadius(size.height / 2f),
+                    )
+                },
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                tab.icon, contentDescription = null, tint = tint,
+                modifier = Modifier.size(24.dp).graphicsLayer {
+                    val k = 1f + 0.1f * lift
+                    scaleX = k; scaleY = k; translationY = -1.5.dp.toPx() * lift
+                },
+            )
+        }
         Text(tab.label, color = tint, fontSize = 10.sp, maxLines = 1)
     }
 }

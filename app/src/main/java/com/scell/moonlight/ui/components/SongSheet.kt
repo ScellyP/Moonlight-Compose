@@ -290,7 +290,7 @@ private fun BackRow(title: String, onBack: () -> Unit) {
 @Composable
 private fun Box48(onClick: () -> Unit, content: @Composable () -> Unit) {
     androidx.compose.foundation.layout.Box(
-        Modifier.size(48.dp).clickable(role = Role.Button, onClick = onClick),
+        Modifier.size(48.dp).bounceClick(role = Role.Button, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) { content() }
 }
@@ -324,7 +324,7 @@ private fun ActionButton(label: String, primary: Boolean = false, danger: Boolea
     val fg = when { primary -> tint.accentInk; danger -> Color.White; else -> tint.text }
     Row(
         Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 5.dp).height(48.dp)
-            .background(bg, RoundedCornerShape(24.dp)).clickable(role = Role.Button, onClick = onClick),
+            .background(bg, RoundedCornerShape(24.dp)).bounceClick(role = Role.Button, onClick = onClick),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = androidx.compose.foundation.layout.Arrangement.Center,
     ) { Text(label, color = fg, fontSize = 15.sp, fontWeight = FontWeight.SemiBold) }
