@@ -305,6 +305,9 @@ object PlayerController {
     /** A streamed song is still being looked up: Play must not bring the previous song back meanwhile. */
     @Volatile private var loadingStream = false
 
+    /** A song was chosen and has not been handed to the player yet: the old one may still be playing and must not move the queue. */
+    @Volatile private var loadPending = false
+
     /** Applies the channel's speed to the episode playing now (after it was changed in the channel options). */
     fun refreshSpeed() {
         val c = controller ?: return
@@ -324,13 +327,22 @@ object PlayerController {
         state.loading = waiting
 
         val myToken = ++loadToken
+        loadPending = true
         worker.execute {
-            val link = if (YtStream.isOnline(track.id)) appContext?.let { YtStream.resolve(it, track.id) } else null
-            // A cover that is slow to arrive must not hold the song back: the song starts without it (and the cover is kept for next time).
-            val art = if (waiting) artWithin(track.id, 1500) else ArtworkLoader.load(track.id)
-            val gain = computeGain(track.id)
+            val loaded = try {
+                val l = if (YtStream.isOnline(track.id)) appContext?.let { YtStream.resolve(it, track.id) } else null
+                // A cover that is slow to arrive must not hold the song back: the song starts without it (and the cover is kept for next time).
+                val a = if (waiting) artWithin(track.id, 1500) else ArtworkLoader.load(track.id)
+                Triple(l, a, computeGain(track.id))
+            } catch (e: Exception) { null }
+            if (loaded == null) {
+                handler.post { if (myToken == loadToken) { loadPending = false; loadingStream = false; state.loading = false } }
+                return@execute
+            }
+            val (link, art, gain) = loaded
             handler.post {
                 if (myToken != loadToken) return@post       // a newer song was picked meanwhile
+                loadPending = false
                 loadingStream = false
                 state.loading = false
                 if (YtStream.isOnline(track.id) && link == null) {
@@ -551,7 +563,13 @@ object PlayerController {
         (p.getString(key, "") ?: "").split('\n').filter { it.isNotEmpty() }
 
     private fun onEnded() {
-        state.currentTrack?.id?.let { PodcastHub.finish(it) }
+        // The old song ran out while the chosen one was still being fetched: the queue has already moved on.
+        if (loadPending) return
+        // An episode counts as finished only when it really played to its end (not after a stray "ended" from the player).
+        val c = controller
+        val dur = c?.duration ?: -1L
+        val reachedEnd = c == null || dur <= 0 || c.currentPosition >= dur - 3000
+        if (reachedEnd) state.currentTrack?.id?.let { PodcastHub.finish(it) }
         if (SleepTimer.minutes == SleepTimer.END_OF_TRACK) { SleepTimer.clear(); return }     // sleep timer: this was that song
         val id = queue.advance() ?: return       // end of queue with repeat off: stay stopped
         load(id)
