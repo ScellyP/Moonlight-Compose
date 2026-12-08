@@ -192,7 +192,8 @@ fun PodcastChannelRow(c: PodcastHub.Channel, trailing: @Composable () -> Unit = 
         Column(Modifier.weight(1f)) {
             Text(c.name, color = tint.text, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
             val n = c.shown.size
-            Text(if (n == 0) "Nothing new" else "$n to listen to", color = tint.muted, fontSize = 13.sp)
+            val latest = if (c.latest > 0) " · latest " + DateFormat.getDateInstance(DateFormat.MEDIUM).format(Date(c.latest)) else ""
+            Text((if (n == 0) "Nothing new" else "$n to listen to") + latest, color = tint.muted, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         trailing()
     }

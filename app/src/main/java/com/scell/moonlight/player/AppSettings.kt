@@ -32,6 +32,9 @@ object AppSettings {
         private set
     var btAutoStart by mutableStateOf(true)
         private set
+    /** Songs and podcasts pause when the phone's media volume is turned all the way down. */
+    var pauseAtZeroVolume by mutableStateOf(true)
+        private set
     /** The light theme (the classic app's "Light mode"): fixed light colours, no cover tint. */
     var lightMode by mutableStateOf(false)
         private set
@@ -84,6 +87,7 @@ object AppSettings {
         randomComets = p.getBoolean("randomComets", true)
         coverTint = p.getBoolean("coverTint", true)
         btAutoStart = p.getBoolean("btAutoStart", true)
+        pauseAtZeroVolume = p.getBoolean("pauseAtZeroVolume", true)
         shareMode = p.getString("shareMode", "file") ?: "file"
         podcastShown = p.getInt("podcastShown", 3).coerceIn(1, 10)
         lightMode = p.getBoolean("lightMode", false)
@@ -111,6 +115,7 @@ object AppSettings {
     fun changeAccentColor(argb: Int) { accentColor = argb; prefs?.edit()?.putInt("accentColor", argb)?.apply() }
     fun changePodcastShown(n: Int) { podcastShown = n.coerceIn(1, 10); prefs?.edit()?.putInt("podcastShown", podcastShown)?.apply() }
     fun changeShareMode(m: String) { shareMode = m; prefs?.edit()?.putString("shareMode", m)?.apply() }
+    fun changePauseAtZeroVolume(on: Boolean) { pauseAtZeroVolume = on; prefs?.edit()?.putBoolean("pauseAtZeroVolume", on)?.apply() }
     fun changeBtAutoStart(on: Boolean) { btAutoStart = on; prefs?.edit()?.putBoolean("btAutoStart", on)?.apply() }
     fun changeCoverTint(on: Boolean) { coverTint = on; prefs?.edit()?.putBoolean("coverTint", on)?.apply() }
     fun changeCrossfade(seconds: Int) { crossfadeSeconds = seconds.coerceIn(0, 12); prefs?.edit()?.putInt("crossfadeSeconds", crossfadeSeconds)?.apply() }

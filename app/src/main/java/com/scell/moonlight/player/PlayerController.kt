@@ -67,12 +67,48 @@ object PlayerController {
                 controller = c
                 c.addListener(listener)
                 state.connected = true
+                watchVolume(app)
                 syncFromService()
                 tryStartupPlay()
             } catch (e: Exception) {
                 // Service could not be reached: the screens simply stay disconnected.
             }
         }, MoreExecutors.directExecutor())
+    }
+
+    private var watchingVolume = false
+
+    /** Pauses the music when the media volume is turned all the way down (songs and podcasts alike). It never resumes by itself. */
+    private fun watchVolume(app: Context) {
+        if (watchingVolume) return
+        watchingVolume = true
+        val am = app.getSystemService(Context.AUDIO_SERVICE) as? android.media.AudioManager ?: return
+        var last = am.getStreamVolume(android.media.AudioManager.STREAM_MUSIC)
+        fun check() {
+            val v = am.getStreamVolume(android.media.AudioManager.STREAM_MUSIC)
+            val wentToZero = v == 0 && last != 0
+            last = v
+            if (!wentToZero || !AppSettings.pauseAtZeroVolume) return
+            val c = controller ?: return
+            if (c.isPlaying) c.pause()
+        }
+        try {
+            val filter = android.content.IntentFilter("android.media.VOLUME_CHANGED_ACTION")
+            val receiver = object : android.content.BroadcastReceiver() {
+                override fun onReceive(context: Context?, intent: android.content.Intent?) {
+                    if (intent?.getIntExtra("android.media.EXTRA_VOLUME_STREAM_TYPE", -1) == android.media.AudioManager.STREAM_MUSIC) handler.post { check() }
+                }
+            }
+            if (android.os.Build.VERSION.SDK_INT >= 33) app.registerReceiver(receiver, filter, Context.RECEIVER_NOT_EXPORTED)
+            else app.registerReceiver(receiver, filter)
+        } catch (e: Exception) { /* the volume observer below still works */ }
+        // Some phones do not send that broadcast (Bluetooth volume, for one): the system settings change as well.
+        try {
+            app.contentResolver.registerContentObserver(
+                android.provider.Settings.System.CONTENT_URI, true,
+                object : android.database.ContentObserver(handler) { override fun onChange(selfChange: Boolean) { check() } },
+            )
+        } catch (e: Exception) { }
     }
 
     /** Notification / lock-screen / headset Next and Previous reach the queue through this. */

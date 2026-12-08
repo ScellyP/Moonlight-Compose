@@ -31,6 +31,8 @@ object PodcastHub {
     class Channel(
         val id: String, val name: String, val notify: Boolean, val auto: Boolean, val wifi: Boolean,
         val keep: Int, val downloaded: Int, val bytes: Long, val shown: List<Episode>, val hidden: Int, val speed: Double = 1.0,
+        /** When the channel's newest video came out (ms; 0 = unknown). The channel list is sorted by it. */
+        val latest: Long = 0L,
     )
 
     var channels by mutableStateOf<List<Channel>>(emptyList())
@@ -136,10 +138,12 @@ object PodcastHub {
                 Channel(
                     id, c.optString("name"), c.optBoolean("notify"), c.optBoolean("auto"), c.optBoolean("wifi", true),
                     c.optInt("keep", 0), c.optInt("downloaded", 0), c.optLong("bytes", 0L), unheard.take(AppSettings.podcastShown), all.size - unheard.size, c.optDouble("speed", 1.0),
+                    all.maxOfOrNull { it.published } ?: 0L,
                 ),
             )
         }
-        return out
+        // The channel with the newest video comes first (a stable sort: channels with no dates keep their own order).
+        return out.sortedByDescending { it.latest }
     }
 
     // ---- actions ----------------------------------------------------------------------------------

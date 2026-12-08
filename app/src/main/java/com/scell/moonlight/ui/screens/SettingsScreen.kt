@@ -178,6 +178,7 @@ fun SettingsScreen(onBack: () -> Unit, onOpenPodcasts: () -> Unit = {}, onOpenSp
                     SwitchRow("Prevent clipping", "Never raise a song past its own peak (Loud mode lets the limiter handle it).", AppSettings.preventClipping) { AppSettings.changePreventClipping(it) }
                 }
 
+                SwitchRow("Pause at zero volume", "Songs and podcasts pause by themselves when the volume is turned all the way down.", AppSettings.pauseAtZeroVolume) { AppSettings.changePauseAtZeroVolume(it) }
                 SwitchRow("Start with Bluetooth", "When the app opens with headphones, a speaker or a car connected over Bluetooth, the last song starts by itself.", AppSettings.btAutoStart) { AppSettings.changeBtAutoStart(it) }
                 if (AppSettings.btAutoStart) {
                     var blDialog by remember { mutableStateOf(false) }
