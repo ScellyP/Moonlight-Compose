@@ -115,6 +115,30 @@ fun DownloadScreen(vm: PlayerViewModel = activityViewModel()) {
     val step = DownloadWizard.step
     val showCancel = step != Step.PASTE && step != Step.DONE
 
+    var addFor by remember { mutableStateOf<String?>(null) }
+    addFor?.let { songName ->
+        com.scell.moonlight.ui.components.PlaylistPickSheet(
+            title = "Add \"$songName\" to a playlist",
+            names = com.scell.moonlight.player.PlaylistOps.namesByRecent(tracks),
+            removeFrom = null,
+            onPick = { name, _ ->
+                addFor = null
+                val track = tracks.firstOrNull { java.io.File(it.id).nameWithoutExtension == songName }
+                val main = android.os.Handler(android.os.Looper.getMainLooper())
+                if (track == null) android.widget.Toast.makeText(context, "The song is still being added to your library. Try again in a moment.", android.widget.Toast.LENGTH_LONG).show()
+                else Thread {
+                    val clean = name.trim()
+                    val ok = track.playlists.any { it.equals(clean, true) } ||
+                        com.scell.moonlight.player.SongOps.addToPlaylist(track, clean) || com.scell.moonlight.player.SongOps.addToNewPlaylist(track, clean)
+                    main.post {
+                        android.widget.Toast.makeText(context, if (ok) "Added to $clean" else "Could not add the song", android.widget.Toast.LENGTH_SHORT).show()
+                        if (ok) vm.refresh()
+                    }
+                }.start()
+            },
+            onDismiss = { addFor = null },
+        )
+    }
     var editing by remember { mutableStateOf<Pair<String, Int>?>(null) }
     val editItem = editing?.let { e -> batches.firstOrNull { it.id == e.first }?.items?.getOrNull(e.second) }
     if (editing != null && (editItem == null || editItem.state != "waiting")) editing = null   // it started downloading meanwhile
@@ -137,13 +161,13 @@ fun DownloadScreen(vm: PlayerViewModel = activityViewModel()) {
         LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(start = 20.dp, end = 20.dp, bottom = LocalBottomChromeHeight.current + 16.dp)) {
             // The paste button (or the wizard step in progress) comes first, so it is always in reach.
             item(key = "stage") { Stage(playlistNames, vm) }
-            if (batches.isNotEmpty()) downloadsList(batches, downloader, { b, i -> editing = b to i }) { batches = readBatches(downloader.bulkStateJson()) }
+            if (batches.isNotEmpty()) downloadsList(batches, downloader, { b, i -> editing = b to i }, { name -> addFor = name }) { batches = readBatches(downloader.bulkStateJson()) }
         }
     }
 }
 
 /** All downloads started from search as one compact list: a summary line, then one row per song. */
-private fun androidx.compose.foundation.lazy.LazyListScope.downloadsList(batches: List<QueueBatch>, downloader: SongDownloader, onEdit: (String, Int) -> Unit, onChange: () -> Unit) {
+private fun androidx.compose.foundation.lazy.LazyListScope.downloadsList(batches: List<QueueBatch>, downloader: SongDownloader, onEdit: (String, Int) -> Unit, onAddToPlaylist: (String) -> Unit, onChange: () -> Unit) {
     val rows = batches.flatMap { b -> b.items.mapIndexed { i, it -> Triple(b, i, it) } }
     item(key = "dl-head") {
         val tint = LocalTint.current
@@ -209,7 +233,10 @@ private fun androidx.compose.foundation.lazy.LazyListScope.downloadsList(batches
             Spacer(Modifier.width(10.dp))
             when (it.state) {
                 "downloading" -> CircularProgressIndicator(Modifier.size(18.dp), color = tint.accent, strokeWidth = 2.dp)
-                "done", "skipped" -> Text("✓", color = tint.accent, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                "done" -> Box(Modifier.size(36.dp).clip(CircleShape).clickable(role = Role.Button) { onAddToPlaylist(it.name) }, contentAlignment = Alignment.Center) {
+                    Icon(MoonIcons.PlaylistAdd, "Add ${it.name} to a playlist", tint = tint.accent, modifier = Modifier.size(22.dp))
+                }
+                "skipped" -> Text("✓", color = tint.accent, fontSize = 18.sp, fontWeight = FontWeight.Bold)
                 "failed" -> Text("!", color = tint.accent, fontSize = 18.sp, fontWeight = FontWeight.Bold)
             }
         }

@@ -35,6 +35,16 @@ object PodcastHub {
 
     var channels by mutableStateOf<List<Channel>>(emptyList())
         private set
+    /** An episode that was just played to its end: the app asks whether to delete its file. */
+    class Ended(val channelId: String, val videoId: String, val title: String)
+    var ended by mutableStateOf<Ended?>(null)
+        private set
+    fun answerEnded(delete: Boolean) {
+        val e = ended ?: return
+        ended = null
+        if (delete) Thread { try { manager().deleteEpisode(e.channelId, e.videoId) } catch (_: Exception) {}; main.post { refresh() } }.start()
+    }
+
     var busy by mutableStateOf(false)
         private set
     var message by mutableStateOf("")
@@ -252,7 +262,12 @@ object PodcastHub {
                 // Find the channel by the episode's video id.
                 if (ep != null) {
                     val chan = ownerOf(ep.videoId)
-                    if (chan != null) markListened(chan, ep.videoId)
+                    if (chan != null) {
+                        markListened(chan, ep.videoId)
+                        // Asked only for a downloaded episode, and not when "keep the latest N" looks after the space.
+                        val keep = channels.firstOrNull { it.id == chan }?.keep ?: 0
+                        if (ended == null && keep == 0 && ep.path.isNotBlank()) ended = Ended(chan, ep.videoId, ep.title)
+                    }
                 }
             }
         }.start()

@@ -69,6 +69,17 @@ fun StartupDialogs() {
     if (prefs.getString("whatsNewSeen", null) == null) prefs.edit().putString("whatsNewSeen", version).apply()
     if (!prefs.getBoolean("welcomeDone", false) && AppSettings.userName.isNotBlank()) prefs.edit().putBoolean("welcomeDone", true).apply()
 
+    com.scell.moonlight.player.PodcastHub.ended?.let { e ->
+        AlertDialog(
+            onDismissRequest = { com.scell.moonlight.player.PodcastHub.answerEnded(false) },
+            containerColor = androidx.compose.ui.graphics.lerp(tint.bg, tint.text, 0.10f),
+            title = { Text("Finished listening", color = tint.text) },
+            text = { Text("\u201c${e.title}\u201d\n\nDelete this episode to free up space? It stays listed and can be downloaded again.", color = tint.muted, fontSize = 14.sp) },
+            confirmButton = { TextButton(onClick = { com.scell.moonlight.player.PodcastHub.answerEnded(true) }) { Text("Delete episode", color = androidx.compose.ui.graphics.Color(0xFFE57373)) } },
+            dismissButton = { TextButton(onClick = { com.scell.moonlight.player.PodcastHub.answerEnded(false) }) { Text("Keep it", color = tint.text) } },
+        )
+    }
+
     if (welcome) {
         var name by remember { mutableStateOf("") }
         fun finish(save: Boolean) {

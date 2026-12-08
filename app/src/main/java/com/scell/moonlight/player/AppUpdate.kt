@@ -103,12 +103,16 @@ object AppUpdate {
             }
         })
         Thread { cleanOldFiles(a) }.start()
+        UpdateJobService.schedule(a, auto)
         if (auto && repo.isNotEmpty() && System.currentTimeMillis() - prefs(a).getLong("lastCheck", 0L) >= CHECK_EVERY_MS) check(false)
     }
 
+    /** The "Update automatically" switch as stored, for code that runs without the activity. */
+    fun autoEnabled(c: Context): Boolean = prefs(c).getBoolean("auto", true)
+
     fun changeAuto(on: Boolean) {
         auto = on
-        activity?.let { prefs(it).edit().putBoolean("auto", on).apply() }
+        activity?.let { prefs(it).edit().putBoolean("auto", on).apply(); UpdateJobService.schedule(it, on) }
     }
 
     /** [manual]: say so when nothing is found or something goes wrong; the automatic check stays quiet. */
