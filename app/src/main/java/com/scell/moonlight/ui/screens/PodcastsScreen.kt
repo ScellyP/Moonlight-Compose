@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import com.scell.moonlight.ui.components.TrackCover
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -63,6 +64,7 @@ fun PodcastChannelScreen(channelId: String, onBack: () -> Unit) {
         }
         return
     }
+    Box(Modifier.fillMaxSize()) {
     Column(Modifier.fillMaxSize().statusBarsPadding()) {
         Row(Modifier.fillMaxWidth().height(64.dp), verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.padding(start = 4.dp).size(48.dp).clickable(role = Role.Button, onClick = onBack), contentAlignment = Alignment.Center) {
@@ -106,11 +108,11 @@ fun PodcastChannelScreen(channelId: String, onBack: () -> Unit) {
                                     val date = if (ep.published > 0) DateFormat.getDateInstance(DateFormat.MEDIUM).format(Date(ep.published)) + " · " else ""
                                     Text(date + status, color = if (playable) tint.accent else tint.muted, fontSize = 12.sp)
                                 }
-                                // A button, not a status: it marks the episode as listened (the label used to read just "Listened").
-                                if (playable) Box(
+                                // A button, not a status: it marks the episode as listened, downloaded or not (5 seconds to undo).
+                                Box(
                                     Modifier.padding(start = 6.dp).size(38.dp).clip(CircleShape)
                                         .border(1.5.dp, tint.muted, CircleShape)
-                                        .clickable(role = Role.Button, onClickLabel = "Mark as listened") { PodcastHub.markListened(c.id, ep.videoId) },
+                                        .clickable(role = Role.Button, onClickLabel = "Mark as listened") { PodcastHub.markListenedUndoable(c.id, ep.videoId) },
                                     contentAlignment = Alignment.Center,
                                 ) { Icon(MoonIcons.Check, "Mark as listened", tint = tint.muted, modifier = Modifier.size(20.dp)) }
                             }
@@ -124,7 +126,45 @@ fun PodcastChannelScreen(channelId: String, onBack: () -> Unit) {
             item { Spacer(Modifier.height(24.dp)) }
         }
     }
+    UndoBar(Modifier.align(Alignment.BottomCenter))
+    }
     if (options) PodcastOptionsSheet(c) { options = false }
+}
+
+/** "Marked as listened  UNDO": stays for 5 seconds with a thin line that runs out; UNDO brings the episode back. */
+@Composable
+private fun UndoBar(modifier: Modifier = Modifier) {
+    val tint = LocalTint.current
+    val u = PodcastHub.undo
+    val progress = remember { androidx.compose.animation.core.Animatable(1f) }
+    LaunchedEffect(u) {
+        if (u != null) {
+            progress.snapTo(1f)
+            progress.animateTo(0f, androidx.compose.animation.core.tween(PodcastHub.UNDO_MS.toInt(), easing = androidx.compose.animation.core.LinearEasing))
+        }
+    }
+    androidx.compose.animation.AnimatedVisibility(
+        visible = u != null,
+        modifier = modifier,
+        enter = androidx.compose.animation.slideInVertically(androidx.compose.animation.core.tween(220)) { it } + androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(180)),
+        exit = androidx.compose.animation.slideOutVertically(androidx.compose.animation.core.tween(180)) { it } + androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(150)),
+    ) {
+        val shape = RoundedCornerShape(12.dp)
+        Box(
+            Modifier.navigationBarsPadding().padding(horizontal = 16.dp, vertical = 16.dp).fillMaxWidth()
+                .clip(shape).background(androidx.compose.ui.graphics.lerp(tint.bg, tint.text, 0.16f))
+                .border(1.dp, tint.text.copy(alpha = 0.15f), shape),
+        ) {
+            Row(Modifier.fillMaxWidth().height(52.dp).padding(start = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text("Marked as listened", color = tint.text, fontSize = 14.sp, modifier = Modifier.weight(1f))
+                Text(
+                    "UNDO", color = tint.accent, fontSize = 14.sp, fontWeight = FontWeight.Bold,
+                    modifier = Modifier.clickable(role = Role.Button) { PodcastHub.undoListened() }.padding(horizontal = 16.dp, vertical = 16.dp),
+                )
+            }
+            Box(Modifier.align(Alignment.BottomStart).fillMaxWidth(progress.value).height(2.dp).background(tint.accent))
+        }
+    }
 }
 
 /** Podcasts: the channels you follow, listed like playlists, and a field to add one. */

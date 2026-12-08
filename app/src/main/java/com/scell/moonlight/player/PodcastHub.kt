@@ -107,7 +107,7 @@ object PodcastHub {
                 val eps = c.optJSONArray("eps") ?: continue
                 for (k in 0 until eps.length()) {
                     val e = eps.optJSONObject(k) ?: continue
-                    if (e.optString("s") != "done" || e.optString("v") !in listened) continue
+                    if (e.optString("s") != "done" || e.optString("v") !in listened || e.optString("v") in held) continue
                     if (e.optString("path") == playing) continue
                     manager().deleteEpisode(id, e.optString("v"))
                 }
@@ -175,12 +175,51 @@ object PodcastHub {
 
     fun remove(channelId: String) { Thread { manager().removeChannel(channelId); main.post { refresh() } }.start() }
     /** Swiped away: the download (if any) is deleted and the episode counts as listened, so it is hidden. */
-    fun dismissEpisode(channelId: String, ep: Episode) {
-        val playing = PlayerController.state.currentTrack?.id       // a playing file is deleted later, by the sweep
-        Thread {
-            if (ep.state == "done" && ep.path != playing) try { manager().deleteEpisode(channelId, ep.videoId) } catch (e: Exception) { /* hidden anyway */ }
-            main.post { markListened(channelId, ep.videoId) }
-        }.start()
+    /** Swipe: hidden at once; the download (if any) is deleted after the 5 seconds in which it can be undone. */
+    fun dismissEpisode(channelId: String, ep: Episode) = markListenedUndoable(channelId, ep.videoId)
+
+    // ---- undo (5 seconds) ----------------------------------------------------------------------------
+
+    const val UNDO_MS = 5000L
+    class Undo(val channelId: String, val videoId: String)
+    /** The last "marked as listened" by hand, while it can still be taken back. */
+    var undo by mutableStateOf<Undo?>(null)
+        private set
+    private val held = java.util.Collections.synchronizedSet(HashSet<String>())      // episodes whose download must survive the undo window
+    private var undoExpire: Runnable? = null
+
+    /** Marks an episode listened with a 5 second window to take it back (a swipe or the check button). */
+    fun markListenedUndoable(channelId: String, videoId: String) {
+        commitUndo()
+        held.add(videoId)
+        markListened(channelId, videoId)
+        val u = Undo(channelId, videoId)
+        undo = u
+        val r = Runnable { if (undo === u) commitUndo() }
+        undoExpire = r
+        main.postDelayed(r, UNDO_MS)
+    }
+
+    /** The window is over (or another episode was marked): the change stays, and the sweep may delete the download. */
+    private fun commitUndo() {
+        val u = undo ?: return
+        undoExpire?.let { main.removeCallbacks(it) }
+        undoExpire = null
+        undo = null
+        held.remove(u.videoId)
+        refresh()
+    }
+
+    /** UNDO: the episode comes back to the list, download and all. */
+    fun undoListened() {
+        val u = undo ?: return
+        undoExpire?.let { main.removeCallbacks(it) }
+        undoExpire = null
+        undo = null
+        val st = stackOf(u.channelId).filter { it != u.videoId }
+        prefs().edit().putString("L_${u.channelId}", st.joinToString("\n")).apply()
+        held.remove(u.videoId)
+        refresh()
     }
 
     fun download(channelId: String, videoId: String) { Thread { manager().download(channelId, videoId); main.post { refresh() } }.start() }
