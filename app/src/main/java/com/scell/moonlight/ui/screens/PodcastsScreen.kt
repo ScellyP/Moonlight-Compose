@@ -106,10 +106,13 @@ fun PodcastChannelScreen(channelId: String, onBack: () -> Unit) {
                                     val date = if (ep.published > 0) DateFormat.getDateInstance(DateFormat.MEDIUM).format(Date(ep.published)) + " · " else ""
                                     Text(date + status, color = if (playable) tint.accent else tint.muted, fontSize = 12.sp)
                                 }
-                                if (playable) Text(
-                                    "Listened", color = tint.muted, fontSize = 12.sp,
-                                    modifier = Modifier.clickable(role = Role.Button) { PodcastHub.markListened(c.id, ep.videoId) }.padding(8.dp),
-                                )
+                                // A button, not a status: it marks the episode as listened (the label used to read just "Listened").
+                                if (playable) Box(
+                                    Modifier.padding(start = 6.dp).size(38.dp).clip(CircleShape)
+                                        .border(1.5.dp, tint.muted, CircleShape)
+                                        .clickable(role = Role.Button, onClickLabel = "Mark as listened") { PodcastHub.markListened(c.id, ep.videoId) },
+                                    contentAlignment = Alignment.Center,
+                                ) { Icon(MoonIcons.Check, "Mark as listened", tint = tint.muted, modifier = Modifier.size(20.dp)) }
                             }
                             }
                             }
